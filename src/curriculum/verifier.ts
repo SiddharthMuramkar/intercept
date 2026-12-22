@@ -100,6 +100,10 @@ const OPTION_LETTERS: readonly OptionLetter[] = ["A", "B", "C", "D"];
 const KEY_BALANCE_MIN_SHARE = 0.22;
 const KEY_BALANCE_MAX_SHARE = 0.28;
 const KEY_BALANCE_MIN_POOL_SIZE = 20;
+const OPTION_LENGTH_MAX_SOLE_LONGEST_SHARE = 0.4;
+const OPTION_LENGTH_MAX_SOLE_SHORTEST_SHARE = 0.4;
+const OPTION_LENGTH_MIN_MEAN_RATIO = 0.85;
+const OPTION_LENGTH_MAX_MEAN_RATIO = 1.18;
 const NEAR_DUPLICATE_JACCARD_THRESHOLD = 0.75;
 const SHINGLE_SIZE = 5;
 
@@ -1314,6 +1318,81 @@ export function verifyCurriculum(
           message: `Misconception "${misCode}" appears in ${count} distinct verified item(s) (minimum ${minRequired} required in --release)`,
         });
       }
+    }
+
+    const checkOptionLengthBalance = (
+      scopedItems: readonly AssessmentItemPublic[],
+      scopeLabel: string,
+    ): void => {
+      let total = 0;
+      let winSoleLongest = 0;
+      let winSoleShortest = 0;
+      let ratioSum = 0;
+      let ratioCount = 0;
+
+      for (const item of scopedItems) {
+        const key = keyById.get(item.itemId);
+        if (!key) continue;
+        const winLen = item.options[key.correctOption].length;
+        const loseLens = OPTION_LETTERS.filter((opt) => opt !== key.correctOption).map(
+          (opt) => item.options[opt].length,
+        );
+        if (loseLens.length === 0) continue;
+        total += 1;
+        if (winLen > Math.max(...loseLens)) {
+          winSoleLongest += 1;
+        }
+        if (winLen < Math.min(...loseLens)) {
+          winSoleShortest += 1;
+        }
+        const loseAvg = loseLens.reduce((sum, len) => sum + len, 0) / loseLens.length;
+        if (loseAvg > 0) {
+          ratioSum += winLen / loseAvg;
+          ratioCount += 1;
+        }
+      }
+
+      if (total === 0) return;
+      const soleLongestShare = winSoleLongest / total;
+      if (soleLongestShare > OPTION_LENGTH_MAX_SOLE_LONGEST_SHARE) {
+        issues.push({
+          code: "RELEASE_OPTION_LENGTH_IMBALANCE",
+          severity: "error",
+          target: scopeLabel,
+          message: `${scopeLabel} winning option is strictly sole longest on ${(soleLongestShare * 100).toFixed(1)}% (${winSoleLongest}/${total}) of items, exceeding max ${(OPTION_LENGTH_MAX_SOLE_LONGEST_SHARE * 100).toFixed(0)}%`,
+        });
+      }
+      const soleShortestShare = winSoleShortest / total;
+      if (soleShortestShare > OPTION_LENGTH_MAX_SOLE_SHORTEST_SHARE) {
+        issues.push({
+          code: "RELEASE_OPTION_LENGTH_IMBALANCE",
+          severity: "error",
+          target: scopeLabel,
+          message: `${scopeLabel} winning option is strictly sole shortest on ${(soleShortestShare * 100).toFixed(1)}% (${winSoleShortest}/${total}) of items, exceeding max ${(OPTION_LENGTH_MAX_SOLE_SHORTEST_SHARE * 100).toFixed(0)}%`,
+        });
+      }
+      if (ratioCount > 0) {
+        const meanWinToLoseLenRatio = ratioSum / ratioCount;
+        if (
+          meanWinToLoseLenRatio < OPTION_LENGTH_MIN_MEAN_RATIO ||
+          meanWinToLoseLenRatio > OPTION_LENGTH_MAX_MEAN_RATIO
+        ) {
+          issues.push({
+            code: "RELEASE_OPTION_LENGTH_IMBALANCE",
+            severity: "error",
+            target: scopeLabel,
+            message: `${scopeLabel} mean win/lose length ratio is ${meanWinToLoseLenRatio.toFixed(3)} (n=${ratioCount}), outside allowed [${OPTION_LENGTH_MIN_MEAN_RATIO.toFixed(2)}, ${OPTION_LENGTH_MAX_MEAN_RATIO.toFixed(2)}]`,
+          });
+        }
+      }
+    };
+
+    checkOptionLengthBalance(verifiedItems, "global");
+    for (const pool of ["test", "drill", "mock"] as const) {
+      checkOptionLengthBalance(
+        verifiedItems.filter((item) => item.pool === pool),
+        `pool:${pool}`,
+      );
     }
 
     if (options.widgetEngines) {

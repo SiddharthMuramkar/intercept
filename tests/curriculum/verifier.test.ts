@@ -642,4 +642,163 @@ describe("Curriculum Verification Engine (`curriculum:verify`)", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("rejects --release when winning options are strictly sole longest on >40% of a pool, while allowing PR mode", () => {
+    const { dataset, widgetEngines } = buildCompleteReleaseFixture();
+    const biasedItems = dataset.items.map((item, idx) => {
+      if (item.pool !== "drill") return item;
+      const key = must(dataset.keyByItemId.get(item.itemId), `key for ${item.itemId}`);
+      // Make 45/90 (50%) drill items have a strictly sole-longest winning option
+      // while keeping the length bump modest so meanWinToLoseLenRatio stays within [0.85, 1.18].
+      if (idx % 2 !== 0) return item;
+      return {
+        ...item,
+        options: {
+          ...item.options,
+          [key.correctOption]: `${item.options[key.correctOption]} detail${idx}`,
+        },
+      };
+    });
+
+    const biasedDataset: FullCurriculumDataset = { ...dataset, items: biasedItems };
+
+    const prReport = verifyCurriculum(biasedDataset, {
+      release: false,
+      widgetEngines,
+      skipSourceScan: true,
+    });
+    expect(prReport.ok).toBe(true);
+    expect(prReport.issues).toEqual([]);
+
+    const releaseReport = verifyCurriculum(biasedDataset, {
+      release: true,
+      widgetEngines,
+      skipSourceScan: true,
+    });
+    expect(releaseReport.ok).toBe(false);
+    expect(
+      releaseReport.issues.some(
+        (i) =>
+          i.code === "RELEASE_OPTION_LENGTH_IMBALANCE" &&
+          i.severity === "error" &&
+          i.target === "pool:drill" &&
+          i.message.includes("sole longest"),
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects --release when winning options are strictly sole shortest on >40% of a pool", () => {
+    const { dataset, widgetEngines } = buildCompleteReleaseFixture();
+    const biasedItems = dataset.items.map((item, idx) => {
+      if (item.pool !== "drill" || idx % 2 !== 0) return item;
+      const key = must(dataset.keyByItemId.get(item.itemId), `key for ${item.itemId}`);
+      const options = { ...item.options };
+      for (const opt of ["A", "B", "C", "D"] as const) {
+        if (opt !== key.correctOption) {
+          options[opt] = `${options[opt]} alt${idx}`;
+        }
+      }
+      return { ...item, options };
+    });
+
+    const releaseReport = verifyCurriculum(
+      { ...dataset, items: biasedItems },
+      { release: true, widgetEngines, skipSourceScan: true },
+    );
+    expect(releaseReport.ok).toBe(false);
+    expect(
+      releaseReport.issues.some(
+        (i) =>
+          i.code === "RELEASE_OPTION_LENGTH_IMBALANCE" &&
+          i.severity === "error" &&
+          i.target === "pool:drill" &&
+          i.message.includes("sole shortest"),
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects --release when meanWinToLoseLenRatio is above 1.18 or below 0.85 even when sole-longest/shortest <= 40%", () => {
+    const { dataset, widgetEngines } = buildCompleteReleaseFixture();
+
+    const makeEqualBaseDrill = (seq: number) => ({
+      A: `Option A plan u${seq}a v${seq}b w${seq}c x${seq}d y${seq}e.`,
+      B: `Option B plan u${seq}a v${seq}b w${seq}c x${seq}d y${seq}e.`,
+      C: `Option C plan u${seq}a v${seq}b w${seq}c x${seq}d y${seq}e.`,
+      D: `Option D plan u${seq}a v${seq}b w${seq}c x${seq}d y${seq}e.`,
+    });
+
+    const uniqueExtension = (seq: number) =>
+      Array.from({ length: 14 }, (_, k) => `tok${seq}p${k}`).join(" ");
+
+    // High ratio (> 1.18): 30/90 (33.3%) drill items have a very long winner; remaining 60 tie.
+    let highSeq = 0;
+    const highRatioItems = dataset.items.map((item) => {
+      if (item.pool !== "drill") return item;
+      highSeq += 1;
+      const options = makeEqualBaseDrill(highSeq);
+      if (highSeq <= 30) {
+        const key = must(dataset.keyByItemId.get(item.itemId), `key for ${item.itemId}`);
+        options[key.correctOption] = `${options[key.correctOption]} ${uniqueExtension(highSeq)}`;
+      }
+      return { ...item, options };
+    });
+
+    const highReport = verifyCurriculum(
+      { ...dataset, items: highRatioItems },
+      { release: true, widgetEngines, skipSourceScan: true },
+    );
+    expect(highReport.ok).toBe(false);
+    expect(
+      highReport.issues.filter(
+        (i) => i.code === "RELEASE_OPTION_LENGTH_IMBALANCE" && i.target === "pool:drill",
+      ),
+    ).toHaveLength(1);
+    expect(
+      highReport.issues.some(
+        (i) =>
+          i.code === "RELEASE_OPTION_LENGTH_IMBALANCE" &&
+          i.severity === "error" &&
+          i.target === "pool:drill" &&
+          i.message.includes("mean win/lose length ratio"),
+      ),
+    ).toBe(true);
+
+    // Low ratio (< 0.85): 30/90 (33.3%) drill items have very long distractors; remaining 60 tie.
+    let lowSeq = 0;
+    const lowRatioItems = dataset.items.map((item) => {
+      if (item.pool !== "drill") return item;
+      lowSeq += 1;
+      const options = makeEqualBaseDrill(lowSeq);
+      if (lowSeq <= 30) {
+        const key = must(dataset.keyByItemId.get(item.itemId), `key for ${item.itemId}`);
+        const ext = uniqueExtension(lowSeq);
+        for (const opt of ["A", "B", "C", "D"] as const) {
+          if (opt !== key.correctOption) {
+            options[opt] = `${options[opt]} ${ext}${opt}`;
+          }
+        }
+      }
+      return { ...item, options };
+    });
+
+    const lowReport = verifyCurriculum(
+      { ...dataset, items: lowRatioItems },
+      { release: true, widgetEngines, skipSourceScan: true },
+    );
+    expect(lowReport.ok).toBe(false);
+    expect(
+      lowReport.issues.filter(
+        (i) => i.code === "RELEASE_OPTION_LENGTH_IMBALANCE" && i.target === "pool:drill",
+      ),
+    ).toHaveLength(1);
+    expect(
+      lowReport.issues.some(
+        (i) =>
+          i.code === "RELEASE_OPTION_LENGTH_IMBALANCE" &&
+          i.severity === "error" &&
+          i.target === "pool:drill" &&
+          i.message.includes("mean win/lose length ratio"),
+      ),
+    ).toBe(true);
+  });
 });

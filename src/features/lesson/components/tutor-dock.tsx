@@ -7,17 +7,25 @@ import { useLessonStore } from "@/features/lesson/context";
  * Tutor drawer shell. The conversational Tutor ships later; this ticket owns the dock,
  * the ⌘\ toggle, and the escalation slot that receives the simplified Widget snapshot.
  */
-export function TutorDock({ forceOpen = false }: { forceOpen?: boolean }) {
+export function TutorDock({
+  forceOpen = false,
+  locked = false,
+}: {
+  forceOpen?: boolean;
+  /** Locked while a Test attempt is in progress. */
+  locked?: boolean;
+}) {
   const tutorOpen = useLessonStore((s) => s.tutorOpen);
   const toggle = useLessonStore((s) => s.toggleTutor);
   const escalation = useLessonStore((s) => s.escalation);
-  const open = forceOpen || tutorOpen;
+  const open = forceOpen || locked || tutorOpen;
   return (
     <aside
       aria-label="Tutor"
       data-pane="tutor"
       data-testid="tutor-dock"
       data-open={open}
+      data-locked={locked}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: pane is a focus target for F6 cycling
       tabIndex={0}
       className="shrink-0 border-t border-[var(--border-default)] bg-[var(--bg-surface)]"
@@ -58,11 +66,21 @@ export function TutorDock({ forceOpen = false }: { forceOpen?: boolean }) {
         hidden={!open}
         className="max-h-[40vh] space-y-3 overflow-y-auto px-4 pb-4"
       >
-        <p className="text-[13px] leading-[1.6] text-[var(--ink-secondary)]">
+        {locked ? (
+          <p
+            data-testid="tutor-locked"
+            className="text-[13px] leading-[1.6] text-[var(--ink-secondary)]"
+          >
+            The Tutor is locked while a Test attempt is in progress. Submit your Test to unlock it
+            for a debrief.
+          </p>
+        ) : null}
+        <p hidden={locked} className="text-[13px] leading-[1.6] text-[var(--ink-secondary)]">
           The Tutor answers questions about this Lesson and can point at parts of the Widget for
           you. Every Tutor action on the Widget shows a one-click Undo.
         </p>
         <section
+          hidden={locked}
           aria-label="Tutor escalation"
           data-testid="tutor-escalation-slot"
           data-escalated={escalation !== null}

@@ -39,10 +39,15 @@ export interface TutorHandlerDeps {
   readonly model: TutorModelPort;
   readonly clock?: Clock;
   readonly hasActiveTestAttempt: (learnerId: string) => Promise<boolean>;
+  readonly hasActiveMockExam?: (learnerId: string) => Promise<boolean>;
   readonly resolveLessonContext: (lessonId: string) => Promise<LessonTutorContext | null>;
   readonly resolveTestDebriefContext: (
     learnerId: string,
     attemptId: string,
+  ) => Promise<TestDebriefTutorContext | null>;
+  readonly resolveMockDebriefContext?: (
+    learnerId: string,
+    mockSessionId: string,
   ) => Promise<TestDebriefTutorContext | null>;
   readonly maxCompletionTokens?: number;
 }
@@ -53,9 +58,10 @@ const UuidSchema = z.string().uuid();
 const PostMessageBodySchema = z
   .object({
     sessionId: z.string().uuid().optional(),
-    scopeType: z.enum(["lesson", "test_debrief"]),
+    scopeType: z.enum(["lesson", "test_debrief", "mock_debrief"]),
     lessonId: z.string().min(1).max(64).optional(),
     attemptId: z.string().uuid().optional(),
+    mockSessionId: z.string().uuid().optional(),
     message: z.string().trim().min(1).max(4_000),
     widgetSnapshot: z.unknown().optional(),
     escalatedFromSimplerView: z.boolean().optional(),
@@ -125,6 +131,11 @@ function parseScopeFromQuery(url: URL): TutorSessionScope | null {
     if (!attemptId || !UuidSchema.safeParse(attemptId).success) return null;
     return { scopeType: "test_debrief", attemptId };
   }
+  if (scopeType === "mock_debrief") {
+    const mockSessionId = url.searchParams.get("mockSessionId");
+    if (!mockSessionId || !UuidSchema.safeParse(mockSessionId).success) return null;
+    return { scopeType: "mock_debrief", mockSessionId };
+  }
   return null;
 }
 
@@ -140,13 +151,16 @@ export async function handleTutorSessionGet(
   if (!scope) {
     return failure(
       "invalid_scope",
-      "Expected scopeType=lesson&lessonId=... or scopeType=test_debrief&attemptId=<uuid>.",
+      "Expected scopeType=lesson&lessonId=..., test_debrief&attemptId=<uuid>, or mock_debrief&mockSessionId=<uuid>.",
       400,
     );
   }
 
   if (await deps.hasActiveTestAttempt(auth.learnerId)) {
     return json({ locked: true, reason: "active_test_attempt", session: null, messages: [] }, 200);
+  }
+  if (deps.hasActiveMockExam && (await deps.hasActiveMockExam(auth.learnerId))) {
+    return json({ locked: true, reason: "active_mock_exam", session: null, messages: [] }, 200);
   }
 
   const service = buildService(deps);
@@ -213,11 +227,18 @@ export async function handleTutorMessagePost(
   }
   const input = parsedBody.data;
 
-  // Fail closed immediately on active Test attempts (even for forged POSTs).
+  // Fail closed immediately on active Test or Mock Exam attempts (even for forged POSTs).
   if (await deps.hasActiveTestAttempt(auth.learnerId)) {
     return failure(
       "tutor_locked_active_test",
       "The Tutor is locked while a Test attempt is in progress. Submit your Test to unlock it.",
+      409,
+    );
+  }
+  if (deps.hasActiveMockExam && (await deps.hasActiveMockExam(auth.learnerId))) {
+    return failure(
+      "tutor_locked_active_mock",
+      "The Tutor is locked while a Mock Exam is in progress. Submit or finalize your Mock Exam to unlock it.",
       409,
     );
   }
@@ -245,7 +266,7 @@ export async function handleTutorMessagePost(
     scope = { scopeType: "lesson", lessonId: input.lessonId };
     contextPrefix = lessonCtx.contextPrefix;
     validTargets = lessonCtx.validTargets;
-  } else {
+  } else if (input.scopeType === "test_debrief") {
     if (!input.attemptId) {
       return failure(
         "invalid_scope",
@@ -265,6 +286,31 @@ export async function handleTutorMessagePost(
       );
     }
     scope = { scopeType: "test_debrief", attemptId: input.attemptId };
+    contextPrefix = debriefCtx.contextPrefix;
+    validTargets = null;
+  } else {
+    if (!input.mockSessionId) {
+      return failure(
+        "invalid_scope",
+        "mockSessionId is required for Mock Exam debrief Tutor requests.",
+        400,
+      );
+    }
+    if (!deps.resolveMockDebriefContext) {
+      return failure("invalid_scope", "Mock Exam debrief Tutor is not configured.", 400);
+    }
+    const debriefCtx = await deps.resolveMockDebriefContext(auth.learnerId, input.mockSessionId);
+    if (!debriefCtx) {
+      return failure("session_not_found", "Mock Exam session not found.", 404);
+    }
+    if (debriefCtx.status !== "submitted") {
+      return failure(
+        "tutor_locked_active_mock",
+        "The Tutor is locked until this Mock Exam session is finalized.",
+        409,
+      );
+    }
+    scope = { scopeType: "mock_debrief", mockSessionId: input.mockSessionId };
     contextPrefix = debriefCtx.contextPrefix;
     validTargets = null;
   }

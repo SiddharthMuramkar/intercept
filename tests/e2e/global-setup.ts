@@ -1,7 +1,9 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
+import { createDbClient } from "@/db/client";
 import { startEphemeralPg18 } from "../helpers/pg18-harness";
+import { seedMockFixtureMetadata } from "../helpers/seed-mock-fixture";
 import { startLithosAiStub } from "./helpers/lithosai-stub";
 
 export const E2E_COOKIE_PASSWORD = "intercept_e2e_cookie_password_at_least_32_chars_ok";
@@ -81,6 +83,12 @@ export default async function globalSetup() {
     },
     stdio: "inherit",
   });
+  const adminClient = createDbClient(pg.adminUrl);
+  try {
+    await seedMockFixtureMetadata(adminClient.db);
+  } finally {
+    await adminClient.pool.end();
+  }
   const appPort = await getFreeLocalhostPort();
   const baseUrl = `http://127.0.0.1:${appPort}`;
 

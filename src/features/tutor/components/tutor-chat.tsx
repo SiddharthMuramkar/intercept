@@ -13,7 +13,8 @@ import type { TutorWidgetCommand, WidgetStateSnapshot } from "@/widgets/contract
 
 export type TutorChatScope =
   | { readonly scopeType: "lesson"; readonly lessonId: string }
-  | { readonly scopeType: "test_debrief"; readonly attemptId: string };
+  | { readonly scopeType: "test_debrief"; readonly attemptId: string }
+  | { readonly scopeType: "mock_debrief"; readonly mockSessionId: string };
 
 export interface TutorChatEscalation {
   readonly snapshot: WidgetStateSnapshot;
@@ -44,6 +45,9 @@ const STATUS_LABEL: Record<"thinking" | "running_tool" | "streaming", string> = 
 function scopeQueryString(scope: TutorChatScope): string {
   if (scope.scopeType === "lesson") {
     return `scopeType=lesson&lessonId=${encodeURIComponent(scope.lessonId)}`;
+  }
+  if (scope.scopeType === "mock_debrief") {
+    return `scopeType=mock_debrief&mockSessionId=${encodeURIComponent(scope.mockSessionId)}`;
   }
   return `scopeType=test_debrief&attemptId=${encodeURIComponent(scope.attemptId)}`;
 }
@@ -191,13 +195,21 @@ export function TutorChat({
               ...(payload.escalatedFromSimplerView ? { escalatedFromSimplerView: true } : {}),
               ...(payload.modeHint ? { modeHint: payload.modeHint } : {}),
             }
-          : {
-              ...(sessionId ? { sessionId } : {}),
-              scopeType: "test_debrief" as const,
-              attemptId: scope.attemptId,
-              message: trimmed,
-              ...(payload.modeHint ? { modeHint: payload.modeHint } : {}),
-            };
+          : scope.scopeType === "mock_debrief"
+            ? {
+                ...(sessionId ? { sessionId } : {}),
+                scopeType: "mock_debrief" as const,
+                mockSessionId: scope.mockSessionId,
+                message: trimmed,
+                ...(payload.modeHint ? { modeHint: payload.modeHint } : {}),
+              }
+            : {
+                ...(sessionId ? { sessionId } : {}),
+                scopeType: "test_debrief" as const,
+                attemptId: scope.attemptId,
+                message: trimmed,
+                ...(payload.modeHint ? { modeHint: payload.modeHint } : {}),
+              };
 
       try {
         const res = await fetch("/api/tutor/messages", {
@@ -216,7 +228,10 @@ export function TutorChat({
           setError({
             code: errJson?.error ?? `http_${res.status}`,
             message: errJson?.message ?? "The Tutor could not answer right now. Please retry.",
-            retryable: res.status !== 409 || errJson?.error !== "tutor_locked_active_test",
+            retryable:
+              res.status !== 409 ||
+              (errJson?.error !== "tutor_locked_active_test" &&
+                errJson?.error !== "tutor_locked_active_mock"),
           });
           setMessages((prev) => prev.filter((m) => m.id !== userLocalId));
           return;

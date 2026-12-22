@@ -18,6 +18,8 @@ export interface MisconceptionInfo {
 export interface AssessmentCatalog {
   /** Verified Test items for a Lesson, in authored order. */
   getLessonTestItems(lessonId: string): readonly AssessmentItemPublic[];
+  /** Verified Strict Mock Exam items (`pool === "mock"`), in registration order. */
+  getMockItems(): readonly AssessmentItemPublic[];
   getPublicItem(itemId: string): AssessmentItemPublic | undefined;
   getKey(itemId: string): AssessmentItemKey | undefined;
   getMisconception(code: string): MisconceptionInfo | undefined;
@@ -32,6 +34,7 @@ export interface CatalogSources {
 export function createAssessmentCatalog(sources: CatalogSources): AssessmentCatalog {
   const publicById = new Map<string, AssessmentItemPublic>();
   const byLesson = new Map<string, AssessmentItemPublic[]>();
+  const mockItems: AssessmentItemPublic[] = [];
   for (const raw of sources.publicItems) {
     const item = AssessmentItemPublicSchema.parse(raw);
     if (item.status !== "verified") {
@@ -40,6 +43,8 @@ export function createAssessmentCatalog(sources: CatalogSources): AssessmentCata
     publicById.set(item.itemId, item);
     if (item.pool === "test" && item.lessonId !== undefined) {
       byLesson.set(item.lessonId, [...(byLesson.get(item.lessonId) ?? []), item]);
+    } else if (item.pool === "mock") {
+      mockItems.push(item);
     }
   }
 
@@ -53,6 +58,7 @@ export function createAssessmentCatalog(sources: CatalogSources): AssessmentCata
 
   return {
     getLessonTestItems: (lessonId) => byLesson.get(lessonId) ?? [],
+    getMockItems: () => mockItems,
     getPublicItem: (itemId) => publicById.get(itemId),
     getKey: (itemId) => keyById.get(itemId),
     getMisconception: (code) => misconceptionByCode.get(code),

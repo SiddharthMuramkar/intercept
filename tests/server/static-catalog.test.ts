@@ -25,6 +25,23 @@ describe("static assessment catalog (Next bundle registry) parity with the files
         testItems.filter((i) => i.lessonId === lessonId).map((i) => i.itemId),
       );
     }
+
+    // Additive parity for Mock Exam items once #37/#38 register them under src/curriculum/{public/items,keys}/mocks/.
+    const mockItems = data.items.filter(
+      (item) => item.pool === "mock" && item.status === "verified",
+    );
+    expect(
+      catalog
+        .getMockItems()
+        .map((i) => i.itemId)
+        .sort(),
+    ).toEqual(mockItems.map((i) => i.itemId).sort());
+    for (const item of mockItems) {
+      expect(catalog.getPublicItem(item.itemId), `public mock ${item.itemId}`).toEqual(item);
+      expect(catalog.getKey(item.itemId), `key mock ${item.itemId}`).toEqual(
+        data.keyByItemId.get(item.itemId),
+      );
+    }
   });
 
   it("resolves Misconception metadata for every code a registered key references", () => {

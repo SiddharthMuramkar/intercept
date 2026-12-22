@@ -11,4 +11,5 @@ export {
   learnerMisconceptionEvents,
   learnerMisconceptions,
 } from "./memory";
+export { mockExamItems, mockExamSessions } from "./mock-exam";
 export { tutorMessages, tutorSessions } from "./tutor";

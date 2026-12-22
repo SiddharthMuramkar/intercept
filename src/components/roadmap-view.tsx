@@ -230,6 +230,15 @@ export function RoadmapView({ overview }: RoadmapViewProps) {
             Readiness estimates derive strictly from uncontaminated Strict Mock Exams and remain
             separate from continuous practice mastery and official Pearson VUE equating.
           </p>
+          <div className="pt-1">
+            <Link
+              href="/mocks"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-sand)] underline-offset-2 hover:underline"
+            >
+              <span>Open Mock Exams</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
 
         <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">

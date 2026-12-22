@@ -98,7 +98,9 @@ function maxConsecutiveRun(keys: readonly { correctOption: OptionLetter }[]): nu
 describe("Scenario Drill Bank — Exam Scenario 1 (Slice 1)", () => {
   it("loads 15 verified client-safe S1 drill items with zero key fields", async () => {
     const pub = await loadPublicCurriculum();
-    const s1Items = pub.items.filter((i) => i.pool === "drill" && i.scenarioId === "S1");
+    const s1Items = pub.items.filter(
+      (i) => i.pool === "drill" && i.scenarioId === "S1" && i.itemId.startsWith("item-drill-s1-"),
+    );
 
     expect(s1Items).toHaveLength(15);
     expect(s1Items.map((i) => i.itemId)).toEqual(
@@ -204,7 +206,9 @@ describe("Scenario Drill Bank — Exam Scenario 1 (Slice 1)", () => {
 describe("Scenario Drill Bank — Exam Scenario 2 (Slice 2)", () => {
   it("loads 15 verified client-safe S2 drill items with zero key fields", async () => {
     const pub = await loadPublicCurriculum();
-    const s2Items = pub.items.filter((i) => i.pool === "drill" && i.scenarioId === "S2");
+    const s2Items = pub.items.filter(
+      (i) => i.pool === "drill" && i.scenarioId === "S2" && i.itemId.startsWith("item-drill-s2-"),
+    );
 
     expect(s2Items).toHaveLength(15);
     expect(s2Items.map((i) => i.itemId)).toEqual(
@@ -293,7 +297,9 @@ describe("Scenario Drill Bank — Exam Scenario 2 (Slice 2)", () => {
 describe("Scenario Drill Bank — Exam Scenario 3 & Aggregate S1–S3 Invariants (Slice 3)", () => {
   it("loads 15 verified client-safe S3 drill items with zero key fields", async () => {
     const pub = await loadPublicCurriculum();
-    const s3Items = pub.items.filter((i) => i.pool === "drill" && i.scenarioId === "S3");
+    const s3Items = pub.items.filter(
+      (i) => i.pool === "drill" && i.scenarioId === "S3" && i.itemId.startsWith("item-drill-s3-"),
+    );
 
     expect(s3Items).toHaveLength(15);
     expect(s3Items.map((i) => i.itemId)).toEqual(
@@ -342,7 +348,9 @@ describe("Scenario Drill Bank — Exam Scenario 3 & Aggregate S1–S3 Invariants
     const s1ToS3Items = pub.items.filter(
       (i) =>
         i.pool === "drill" &&
-        (i.scenarioId === "S1" || i.scenarioId === "S2" || i.scenarioId === "S3"),
+        ((i.scenarioId === "S1" && i.itemId.startsWith("item-drill-s1-")) ||
+          (i.scenarioId === "S2" && i.itemId.startsWith("item-drill-s2-")) ||
+          (i.scenarioId === "S3" && i.itemId.startsWith("item-drill-s3-"))),
     );
     expect(s1ToS3Items).toHaveLength(45);
     expect(keys).toHaveLength(45);

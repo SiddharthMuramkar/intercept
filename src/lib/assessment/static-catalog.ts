@@ -1,5 +1,8 @@
 import "server-only";
-// TEMPORARY initial Scenario Drill seed (#24); remove when #35 + #36 (S1–S6 banks = 90 items) sync.
+import { itemKeys as drillS1ItemKeys } from "@/curriculum/keys/drills/s1";
+import { itemKeys as drillS2ItemKeys } from "@/curriculum/keys/drills/s2";
+import { itemKeys as drillS3ItemKeys } from "@/curriculum/keys/drills/s3";
+// TEMPORARY initial Scenario Drill seed (#24); remove when #36 (S4–S6 banks) syncs.
 import { itemKeys as drillSeedItemKeys } from "@/curriculum/keys/drills/seed";
 import { itemKeys as lesson11ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-1";
 import { itemKeys as lesson12ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-2";
@@ -31,7 +34,10 @@ import { itemKeys as lesson53ItemKeys } from "@/curriculum/keys/tests/topic-5-co
 import { itemKeys as lesson54ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-4";
 import { itemKeys as lesson55ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-5";
 import { itemKeys as lesson56ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-6";
-// TEMPORARY initial Scenario Drill seed (#24); remove when #35 + #36 (S1–S6 banks = 90 items) sync.
+import { publicItems as drillS1PublicItems } from "@/curriculum/public/items/drills/s1";
+import { publicItems as drillS2PublicItems } from "@/curriculum/public/items/drills/s2";
+import { publicItems as drillS3PublicItems } from "@/curriculum/public/items/drills/s3";
+// TEMPORARY initial Scenario Drill seed (#24); remove when #36 (S4–S6 banks) syncs.
 import { publicItems as drillSeedPublicItems } from "@/curriculum/public/items/drills/seed";
 import { publicItems as lesson11PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-1";
 import { publicItems as lesson12PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-2";
@@ -74,6 +80,9 @@ import { type AssessmentCatalog, createAssessmentCatalog } from "./catalog";
  * registered, so later tickets cannot forget a Lesson.
  */
 export const REGISTERED_PUBLIC_ITEM_SETS: readonly (readonly unknown[])[] = [
+  drillS1PublicItems,
+  drillS2PublicItems,
+  drillS3PublicItems,
   drillSeedPublicItems,
   lesson11PublicItems,
   lesson12PublicItems,
@@ -107,6 +116,9 @@ export const REGISTERED_PUBLIC_ITEM_SETS: readonly (readonly unknown[])[] = [
   lesson56PublicItems,
 ];
 export const REGISTERED_KEY_SETS: readonly (readonly unknown[])[] = [
+  drillS1ItemKeys,
+  drillS2ItemKeys,
+  drillS3ItemKeys,
   drillSeedItemKeys,
   lesson11ItemKeys,
   lesson12ItemKeys,

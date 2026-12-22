@@ -131,9 +131,7 @@ export function computeLithosaiCostMicroUsd(usage: LithosaiUsage): bigint {
   const cachedTokens = usage.prompt_tokens_details?.cached_tokens ?? 0;
   const completionTokens = usage.completion_tokens ?? 0;
   const uncachedPrompt = Math.max(0, promptTokens - cachedTokens);
-  return BigInt(
-    Math.round(uncachedPrompt * 6 + cachedTokens * 0.3 + completionTokens * 30),
-  );
+  return BigInt(Math.round(uncachedPrompt * 6 + cachedTokens * 0.3 + completionTokens * 30));
 }
 
 /**
@@ -149,11 +147,7 @@ export function parseLithosaiErrorBody(rawBody: string): string {
   }
   try {
     const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-    if (
-      parsed.error &&
-      typeof parsed.error === "object" &&
-      parsed.error !== null
-    ) {
+    if (parsed.error && typeof parsed.error === "object" && parsed.error !== null) {
       const err = parsed.error as Record<string, unknown>;
       return `[envelope] type=${String(err.type ?? "unknown")} code=${String(err.code ?? "none")} message=${String(err.message ?? trimmed)}`;
     }
@@ -321,7 +315,7 @@ export function verifyFiveNumberEcho(
   }
 
   const sumMatch = turn1.content.match(/SUM\s*=\s*(\d+)/i);
-  if (!sumMatch || !sumMatch[1]) {
+  if (!sumMatch?.[1]) {
     throw new Error(
       `Turn 1 visible content did not contain SUM=<integer> (got: ${JSON.stringify(turn1.content.slice(0, 120))})`,
     );
@@ -465,9 +459,7 @@ export async function runLithosaiContractSmoke(
     throw new Error("LithosAI Turn 1 SSE stream ended without `data: [DONE]`");
   }
   if (!turn1.sawEmptyChoicesUsageFrame || !turn1.usage) {
-    throw new Error(
-      "LithosAI Turn 1 did not emit the expected empty-choices final `usage` frame",
-    );
+    throw new Error("LithosAI Turn 1 did not emit the expected empty-choices final `usage` frame");
   }
   if ((turn1.usage.completion_tokens_details?.reasoning_tokens ?? 0) <= 0) {
     throw new Error(
@@ -485,9 +477,7 @@ export async function runLithosaiContractSmoke(
         "content-type": "application/json",
         accept: "text/event-stream",
       },
-      body: JSON.stringify(
-        buildLithosaiTurn2Payload(turn1, model, maxCompletionTokens),
-      ),
+      body: JSON.stringify(buildLithosaiTurn2Payload(turn1, model, maxCompletionTokens)),
     },
     timeoutMs,
   );
@@ -502,9 +492,7 @@ export async function runLithosaiContractSmoke(
     throw new Error("LithosAI Turn 2 SSE stream ended without `data: [DONE]`");
   }
   if (!turn2.sawEmptyChoicesUsageFrame || !turn2.usage) {
-    throw new Error(
-      "LithosAI Turn 2 did not emit the expected empty-choices final `usage` frame",
-    );
+    throw new Error("LithosAI Turn 2 did not emit the expected empty-choices final `usage` frame");
   }
 
   const echo = verifyFiveNumberEcho(turn1, turn2);
@@ -525,11 +513,12 @@ export async function runLithosaiContractSmoke(
 export async function runWorkosStagingSmoke(
   config: WorkosStagingSmokeConfig,
 ): Promise<WorkosStagingSmokeResult> {
-  const workosApiBaseUrl = (
-    config.workosApiBaseUrl ?? WORKOS_DEFAULT_API_BASE_URL
-  ).replace(/\/+$/, "");
+  const workosApiBaseUrl = (config.workosApiBaseUrl ?? WORKOS_DEFAULT_API_BASE_URL).replace(
+    /\/+$/,
+    "",
+  );
   const appUrl = config.appUrl.replace(/\/+$/, "");
-  const protectedApiPath = config.protectedApiPath ?? "/api/learner/memory";
+  const protectedApiPath = config.protectedApiPath ?? "/api/me";
   const protectedPagePath = config.protectedPagePath ?? "/";
   const timeoutMs = config.timeoutMs ?? 20_000;
 
@@ -561,9 +550,7 @@ export async function runWorkosStagingSmoke(
     timeoutMs,
   );
   if (!apiRes.ok) {
-    throw new Error(
-      `WorkOS Staging API probe failed with HTTP ${apiRes.status}`,
-    );
+    throw new Error(`WorkOS Staging API probe failed with HTTP ${apiRes.status}`);
   }
 
   // 2. Verify public `/api/health` stays 200 without auth
@@ -573,9 +560,7 @@ export async function runWorkosStagingSmoke(
     timeoutMs,
   );
   if (healthRes.status !== 200) {
-    throw new Error(
-      `GET ${appUrl}/api/health returned HTTP ${healthRes.status} (expected 200)`,
-    );
+    throw new Error(`GET ${appUrl}/api/health returned HTTP ${healthRes.status} (expected 200)`);
   }
 
   // 3. Verify unauthenticated `/api/*` returns HTTP 401 JSON (NEVER 302 HTML)
@@ -629,9 +614,7 @@ export async function runWorkosStagingSmoke(
     throw new Error("WorkOS authorize redirect URL missing `redirect_uri` query parameter");
   }
   if (actualRedirectUri.includes("0.0.0.0")) {
-    throw new Error(
-      `WorkOS redirect_uri leaked Docker bind address 0.0.0.0: ${actualRedirectUri}`,
-    );
+    throw new Error(`WorkOS redirect_uri leaked Docker bind address 0.0.0.0: ${actualRedirectUri}`);
   }
   if (actualRedirectUri !== config.workosRedirectUri) {
     throw new Error(
@@ -805,10 +788,8 @@ async function main(): Promise<void> {
       apiKey: process.env.LITHOSAI_API_KEY ?? "",
       model: process.env.LITHOSAI_MODEL,
     });
-    const turn2Cached =
-      lithosRes.turn2.usage?.prompt_tokens_details?.cached_tokens ?? 0;
-    const turn1Reasoning =
-      lithosRes.turn1.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
+    const turn2Cached = lithosRes.turn2.usage?.prompt_tokens_details?.cached_tokens ?? 0;
+    const turn1Reasoning = lithosRes.turn1.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
     console.log(
       `[live-smoke] LithosAI PASS: model=${lithosRes.modelVerified} empty_choices_usage=true/true echo_numbers=[${lithosRes.echo.numbers.join(",")}] sum=${lithosRes.echo.sum} turn1_reasoning_tokens=${turn1Reasoning} turn2_cached_tokens=${turn2Cached} total_cost_microusd=${lithosRes.totalCostMicroUsd.toString()}`,
     );
@@ -818,9 +799,7 @@ async function main(): Promise<void> {
 const invokedPath = process.argv[1];
 if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {
   main().catch((err) => {
-    console.error(
-      `[live-smoke] FAILED: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    console.error(`[live-smoke] FAILED: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   });
 }

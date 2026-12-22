@@ -29,12 +29,32 @@ test("backup and restore scripts exist, pass bash -n syntax check, and document 
   execFileSync("bash", ["-n", restoreScriptPath], { stdio: "pipe" });
 
   const backupSrc = readRepoFile("scripts/ops/backup-postgres.sh");
-  assert.match(backupSrc, /pg_dump\b.*-Fc|pg_dump\b.*--format=custom/, "must use custom-format pg_dump -Fc");
-  assert.match(backupSrc, /pg_dumpall\b.*--roles-only/, "must dump cluster roles with pg_dumpall --roles-only");
+  assert.match(
+    backupSrc,
+    /pg_dump\b.*-Fc|pg_dump\b.*--format=custom/,
+    "must use custom-format pg_dump -Fc",
+  );
+  assert.match(
+    backupSrc,
+    /pg_dumpall\b.*--roles-only/,
+    "must dump cluster roles with pg_dumpall --roles-only",
+  );
   assert.match(backupSrc, /chmod 600/, "must enforce chmod 600 on backup artifacts");
-  assert.match(backupSrc, /\/var\/backups\/intercept/, "default backup dir must be /var/backups/intercept outside Docker volumes");
-  assert.match(backupSrc, /single-host|total VPS/i, "must explicitly document single-host loss caveat");
-  assert.doesNotMatch(backupSrc, /\b(aws s3|rclone|s3cmd|b2-tools)\b/i, "must NOT configure off-VPS backup uploads");
+  assert.match(
+    backupSrc,
+    /\/var\/backups\/intercept/,
+    "default backup dir must be /var/backups/intercept outside Docker volumes",
+  );
+  assert.match(
+    backupSrc,
+    /single-host|total VPS/i,
+    "must explicitly document single-host loss caveat",
+  );
+  assert.doesNotMatch(
+    backupSrc,
+    /\b(aws s3|rclone|s3cmd|b2-tools)\b/i,
+    "must NOT configure off-VPS backup uploads",
+  );
 });
 
 test("systemd, cron, docker log rotation, and ops runbook templates exist and follow VPS-only rules", () => {
@@ -95,8 +115,16 @@ test("real PG18 + pgvector disposable-container backup and restore drill verifie
 
     assert.match(output, /RESTORE DRILL PASSED/, "drill must report explicit pass verdict");
     assert.match(output, /pgvector=1\.0\.0/, "drill must confirm pgvector 1.0.0 restored");
-    assert.match(output, /hnsw_index_valid=true/, "drill must confirm halfvec HNSW index rebuilt and valid");
-    assert.match(output, /force_rls_verified=true/, "drill must confirm FORCE ROW LEVEL SECURITY verified under intercept_app");
+    assert.match(
+      output,
+      /hnsw_index_valid=true/,
+      "drill must confirm halfvec HNSW index rebuilt and valid",
+    );
+    assert.match(
+      output,
+      /force_rls_verified=true/,
+      "drill must confirm FORCE ROW LEVEL SECURITY verified under intercept_app",
+    );
 
     // Verify stale 2020 files were pruned and fresh artifacts have chmod 600
     assert.equal(fs.existsSync(staleDump), false, "rolling retention must prune stale dump files");
@@ -139,7 +167,11 @@ test("real PG18 + pgvector disposable-container backup and restore drill verifie
         ["ps", "-a", "-q", "--filter", `label=intercept-drill-run=${runId}`],
         { encoding: "utf8" },
       ).trim();
-      assert.equal(leaked, "", `restore drill (${runId}) must stop and remove all disposable containers`);
+      assert.equal(
+        leaked,
+        "",
+        `restore drill (${runId}) must stop and remove all disposable containers`,
+      );
     }
   } finally {
     fs.rmSync(tempBackupDir, { recursive: true, force: true });

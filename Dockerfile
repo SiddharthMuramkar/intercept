@@ -32,8 +32,11 @@ ENV NODE_ENV=production
 # Ensure optional static/worker directories exist so runner COPY stages stay deterministic
 RUN mkdir -p /app/public /app/dist/worker /app/drizzle
 
-# Build Next.js standalone server + shared pg-boss worker bundle
-RUN pnpm build && pnpm build:worker
+# Build Next.js standalone server + shared pg-boss worker bundle (when present)
+RUN pnpm build \
+    && if node -e "const fs=require('node:fs'); const pkg=JSON.parse(fs.readFileSync('package.json','utf8')); process.exit(pkg.scripts && pkg.scripts['build:worker'] ? 0 : 1)"; then \
+         pnpm build:worker; \
+       fi
 
 # -----------------------------------------------------------------------------
 # Minimal non-root production runner shared by `app` and `worker` services

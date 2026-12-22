@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #0d0f14;
+  --bg-surface: #13161e;
+  --bg-elevated: #181c26;
+  --bg-terminal: #0b0d12;
+
+  --ink-primary: #e8e5dd;
+  --ink-secondary: #c5cad6;
+  --ink-muted: #969db0;
+  --ink-disabled: #6f7688;
+
+  --accent-sand: #f0d2a0;
+  --accent-sand-hover: #f6dfb8;
+  --accent-sand-dim: #d1b380;
+  --ink-on-sand: #0d0f14;
+
+  --status-emerald: #72cca0;
+  --status-teal: #64c2be;
+  --status-amber: #e8b96a;
+  --status-coral: #e5887e;
+  --status-cobalt: #89afe6;
+
+  --border-subtle: #202532;
+  --border-default: #2d3445;
+  --border-interactive: #616a80;
+  --focus-ring: #f0d2a0;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-terminal: var(--bg-terminal);
+
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-disabled: var(--ink-disabled);
+
+  --color-sand: var(--accent-sand);
+  --color-sand-hover: var(--accent-sand-hover);
+  --color-sand-dim: var(--accent-sand-dim);
+  --color-ink-on-sand: var(--ink-on-sand);
+
+  --color-status-emerald: var(--status-emerald);
+  --color-status-teal: var(--status-teal);
+  --color-status-amber: var(--status-amber);
+  --color-status-coral: var(--status-coral);
+  --color-status-cobalt: var(--status-cobalt);
+
+  --color-border-subtle: var(--border-subtle);
+  --color-border-default: var(--border-default);
+  --color-border-interactive: var(--border-interactive);
+
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+[id] {
+  scroll-margin-top: 68px;
+}
+
+.font-display {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-weight: 400;
+  font-synthesis: none;
+}
+
+.font-metrics {
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+}

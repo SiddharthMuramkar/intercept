@@ -7,3 +7,8 @@ node_modules/
 dist/
 .next/
 .output/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts

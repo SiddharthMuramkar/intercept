@@ -42,10 +42,26 @@ test("Dockerfile enforces pinned Node 26.15.1-trixie-slim, pnpm 12, standalone +
     /^\s*RUN\s+.*corepack\b/m,
     "Node 26 does not bundle corepack; install pnpm 12 explicitly",
   );
-  assert.match(activeDockerfile, /\.next\/standalone/, "Dockerfile must copy Next.js standalone output");
-  assert.match(activeDockerfile, /\.next\/static/, "Dockerfile must copy .next/static into standalone bundle");
-  assert.match(activeDockerfile, /dist\/worker/, "Dockerfile must include shared worker entrypoint artifact");
-  assert.match(activeDockerfile, /^\s*USER\s+(?!root\b)\S+/m, "Dockerfile must switch to a non-root USER");
+  assert.match(
+    activeDockerfile,
+    /\.next\/standalone/,
+    "Dockerfile must copy Next.js standalone output",
+  );
+  assert.match(
+    activeDockerfile,
+    /\.next\/static/,
+    "Dockerfile must copy .next/static into standalone bundle",
+  );
+  assert.match(
+    activeDockerfile,
+    /dist\/worker/,
+    "Dockerfile must include shared worker entrypoint artifact",
+  );
+  assert.match(
+    activeDockerfile,
+    /^\s*USER\s+(?!root\b)\S+/m,
+    "Dockerfile must switch to a non-root USER",
+  );
   assert.match(activeDockerfile, /HOSTNAME=0\.0\.0\.0|HOSTNAME="0\.0\.0\.0"/);
   assert.match(activeDockerfile, /PORT=3000|PORT="3000"/);
   assert.doesNotMatch(
@@ -87,7 +103,11 @@ test("production docker-compose.yml validates and enforces internal-only postgre
     2147483648,
     "postgres shm_size must be 2g (2147483648 bytes)",
   );
-  assert.equal(services.postgres.ports, undefined, "postgres must publish ZERO host ports in production");
+  assert.equal(
+    services.postgres.ports,
+    undefined,
+    "postgres must publish ZERO host ports in production",
+  );
   assert.deepEqual(
     Object.keys(services.postgres.networks ?? {}),
     ["internal"],
@@ -105,10 +125,7 @@ test("production docker-compose.yml validates and enforces internal-only postgre
   assert.ok(services.postgres.healthcheck, "postgres must define a healthcheck");
 
   // TEI: cpu-1.10, Qwen3-Embedding-0.6B, zero host ports, internal only
-  assert.equal(
-    services.tei.image,
-    "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10",
-  );
+  assert.equal(services.tei.image, "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10");
   assert.equal(services.tei.ports, undefined, "tei must publish ZERO host ports in production");
   assert.deepEqual(
     Object.keys(services.tei.networks ?? {}),
@@ -125,7 +142,11 @@ test("production docker-compose.yml validates and enforces internal-only postgre
   assert.equal(services.app.ports, undefined, "app must not publish host ports directly");
   assert.equal(services.worker.ports, undefined, "worker must not publish host ports directly");
   assert.ok(services.app.image, "app must declare shared image name");
-  assert.equal(services.worker.image, services.app.image, "worker must share the exact same image as app");
+  assert.equal(
+    services.worker.image,
+    services.app.image,
+    "worker must share the exact same image as app",
+  );
   assert.deepEqual(Object.keys(services.app.networks ?? {}).sort(), ["edge", "internal"]);
   assert.deepEqual(Object.keys(services.worker.networks ?? {}).sort(), ["edge", "internal"]);
   assert.equal(services.app.depends_on?.postgres?.condition, "service_healthy");
@@ -136,7 +157,10 @@ test("production docker-compose.yml validates and enforces internal-only postgre
     : String(services.worker.command ?? "");
   assert.match(workerCmd, /worker/, "worker service must invoke the worker entrypoint");
   assert.equal(services.app.environment?.NEXT_PUBLIC_WORKOS_REDIRECT_URI, undefined);
-  assert.ok(services.app.environment?.WORKOS_REDIRECT_URI, "app must receive runtime WORKOS_REDIRECT_URI");
+  assert.ok(
+    services.app.environment?.WORKOS_REDIRECT_URI,
+    "app must receive runtime WORKOS_REDIRECT_URI",
+  );
   assert.ok(services.app.environment?.APP_URL, "app must receive runtime APP_URL");
 
   // Log rotation across every service
@@ -150,7 +174,11 @@ test("production docker-compose.yml validates and enforces internal-only postgre
 test("docker-compose.dev.yml binds postgres strictly to 127.0.0.1:5433 (never host port 5432)", () => {
   const cfg = getComposeJson(["docker-compose.yml", "docker-compose.dev.yml"]);
   const pgPorts = cfg.services.postgres.ports ?? [];
-  assert.equal(pgPorts.length, 1, "dev override should publish exactly one localhost postgres port");
+  assert.equal(
+    pgPorts.length,
+    1,
+    "dev override should publish exactly one localhost postgres port",
+  );
   assert.equal(pgPorts[0].host_ip, "127.0.0.1");
   assert.equal(String(pgPorts[0].published), "5433");
   assert.equal(Number(pgPorts[0].target), 5432);

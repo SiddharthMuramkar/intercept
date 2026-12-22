@@ -17,13 +17,21 @@ test(".github/workflows/ci.yml defines all mandatory PR CI checks and excludes l
   // Triggers & security hygiene
   assert.match(ci, /^\s*pull_request:/m, "CI must trigger on pull_request");
   assert.match(ci, /^\s*push:/m, "CI must trigger on push");
-  assert.match(ci, /permissions:\s*\n\s+contents:\s*read/, "CI must enforce least-privilege permissions");
+  assert.match(
+    ci,
+    /permissions:\s*\n\s+contents:\s*read/,
+    "CI must enforce least-privilege permissions",
+  );
   assert.match(ci, /concurrency:/, "CI must configure concurrency cancellation");
 
   // Toolchain pins
   assert.match(ci, /26\.15\.1/, "CI must pin Node 26.15.1");
   assert.match(ci, /12\.\d+\.\d+/, "CI must pin pnpm 12");
-  assert.match(ci, /pgvector\/pgvector:1\.0\.0-pg18-trixie/, "CI must use pgvector/pgvector:1.0.0-pg18-trixie");
+  assert.match(
+    ci,
+    /pgvector\/pgvector:1\.0\.0-pg18-trixie/,
+    "CI must use pgvector/pgvector:1.0.0-pg18-trixie",
+  );
 
   // Mandatory PR checks per Ticket #39
   assert.match(ci, /pnpm lint|biome check/, "CI must run Biome lint");
@@ -31,9 +39,17 @@ test(".github/workflows/ci.yml defines all mandatory PR CI checks and excludes l
   assert.match(ci, /pnpm test\b/, "CI must run Vitest real-PG18 test suite");
   assert.match(ci, /pnpm curriculum:verify\b/, "CI must run curriculum:verify");
   assert.match(ci, /pnpm build\b/, "CI must run production Next.js build");
-  assert.match(ci, /server-only|curriculum:verify:build/, "CI must run post-build server-only leakage scan");
+  assert.match(
+    ci,
+    /server-only|curriculum:verify:build/,
+    "CI must run post-build server-only leakage scan",
+  );
   assert.match(ci, /pnpm test:e2e|playwright/, "CI must run Playwright E2E suite");
-  assert.match(ci, /verify-ops-contracts|scripts\/ops\/checks/, "CI must run ops topology and restore-drill checks");
+  assert.match(
+    ci,
+    /verify-ops-contracts|scripts\/ops\/checks/,
+    "CI must run ops topology and restore-drill checks",
+  );
 
   // Strict exclusions: live smoke script MUST NOT execute in PR CI
   const activeLines = ci

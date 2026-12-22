@@ -110,7 +110,9 @@ test("LithosAI live smoke verifies model ID, forbidden-field hygiene, empty-choi
           choices: [
             {
               index: 0,
-              delta: { reasoning_content: "Recalling the exact five numbers from my prior reasoning." },
+              delta: {
+                reasoning_content: "Recalling the exact five numbers from my prior reasoning.",
+              },
               finish_reason: null,
             },
           ],
@@ -278,7 +280,7 @@ test("WorkOS Staging smoke verifies API auth, /api/health 200, /api/* 401 JSON, 
       res.end(JSON.stringify({ status: "ok" }));
       return;
     }
-    if (req.url === "/api/learner/memory") {
+    if (req.url === "/api/me") {
       res.writeHead(401, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: "unauthorized" }));
       return;

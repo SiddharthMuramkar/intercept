@@ -1,0 +1,16 @@
+## Everyday Analogy: Express Courier vs. Overnight Freight
+
+Sending a single package across town before a 5 PM meeting requires an **express courier** (Sync API). Shipping 10,000 warehouse boxes with no rush belongs on **overnight cargo freight** (Message Batches API)—half the cost class, arriving sometime within 24 hours, not necessarily in loading order.
+
+- **Never put urgent checks on cargo:** Blocking PR checks and back-and-forth tool chats belong on Sync.
+- **Put tracking labels on every box:** Cargo arrives shuffled, so match results by `custom_id`, never row number.
+- **Reship only damaged boxes:** Never resend all 10,000 boxes when 12 failed—and repack oversized boxes first.
+- **Send 1 test box by courier first:** Refine your prompt synchronously on a small sample before loading the whole freight truck.
+
+## Quick Checklist
+
+1. Sync for blocking checks & multi-turn tools; Batches for async bulk work.
+2. Size cadence with the full **24h max window + retry buffer**.
+3. Map outputs by `custom_id`, never array index.
+4. Selectively retry only failed `custom_id`s after chunking oversized inputs.
+5. Test prompts on a small sync sample before bulk batching.

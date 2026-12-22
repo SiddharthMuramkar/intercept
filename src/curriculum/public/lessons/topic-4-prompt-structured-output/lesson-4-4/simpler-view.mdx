@@ -1,0 +1,14 @@
+## Everyday Analogy: Red-Pen Proofreading
+
+If you hand an essay back to a writer saying only *"Try again,"* they usually make the same mistake. If you hand them **the original notes, their draft, and a circled red-pen error**, they fix it on the next try.
+
+- **Helpful retry:** Format slip, wrong unit, or math mismatch -> send source + failed JSON + exact error.
+- **Harmful retry:** Fact is simply *not in the paper* -> stop asking! Pushing harder makes the writer invent an answer.
+- **Double-check column:** Always record both `calculated_total` and `stated_total` plus `conflict_detected` so bad math never sneaks through silently.
+
+## Quick Checklist
+
+1. Always pass original source + failed JSON + exact validation errors on retry.
+2. Cap retries and **never** retry genuinely absent source fields.
+3. Extract reconciliation fields (`calculated_total`, `stated_total`, `conflict_detected`).
+4. Store `detected_pattern` so dismissed false positives reveal which rule needs tuning.

@@ -1,0 +1,30 @@
+## Matching Workloads to Sync vs. Message Batches
+
+The **Message Batches API** offers a conceptual **50% lower cost class** for asynchronous, non-blocking workloads—but trades away immediacy and interactivity: batches run inside an **up to 24-hour processing window with no guaranteed latency SLA**, and cannot pause mid-request for multi-turn client tool calls.
+
+### 1. Keep Blocking and Multi-Turn Workflows on Sync
+
+Route workloads by architectural fit (<WidgetRef kind="node" id="node_lane_router">Lane Router</WidgetRef>):
+
+- **Synchronous Messages API:** Blocking pre-merge PR checks, live user-facing chats, and multi-turn tool-calling investigations.
+- **Message Batches API:** Overnight bulk extraction, scheduled compliance audits, large backfills, and weekly repository scans that tolerate async turnaround.
+
+### 2. Plan Cadence Against the Worst-Case 24-Hour Window
+
+Never size submission intervals around *"batches usually finish in 30 minutes."* Always verify (<WidgetRef kind="node" id="node_cadence_planner">SLA Cadence</WidgetRef>):
+
+`submission_cadence + 24h_max_batch_window + retry_buffer <= SLA_deadline`
+
+With a 36-hour SLA and 4-hour retry buffer, submitting every **8 hours** fits (`8 + 24 + 4 = 36h`), whereas submitting once every 24 hours risks breaching the deadline (`24 + 24 + 4 = 52h`).
+
+### 3. Correlate Unordered Results via `custom_id` & Retry Selectively
+
+Batch `.jsonl` outputs arrive **out of order** (<WidgetRef kind="lines" fileId="batch-strategy.ts" startLine={3} endLine={4}>batch-strategy.ts</WidgetRef>). Key every request and lookup map by unique `custom_id` (<WidgetRef kind="node" id="node_custom_id_map">custom_id Map</WidgetRef>). When items fail, resubmit **only failed `custom_id`s** (<WidgetRef kind="node" id="node_selective_retry">Selective Retry</WidgetRef>)—and chunk oversized documents that hit context limits instead of re-sending them unchanged.
+
+### 4. Validate Prompts Synchronously Before Bulk Submission
+
+Before queueing thousands of documents (<WidgetRef kind="lines" fileId="batch-strategy.ts" startLine={1} endLine={1}>sync sample gate</WidgetRef>), test and refine the prompt on a **small synchronous sample** so schema bugs or ambiguity traps are caught in seconds instead of after a 24-hour wait.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> and repair every lane, cadence, correlation, and retry invariant (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

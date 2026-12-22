@@ -1,0 +1,19 @@
+## Why Examples Beat Longer Rules Alone
+
+When prose instructions still produce drifting output keys or inconsistent judgment on subtle edge cases, adding **2–4 targeted few-shot examples** wrapped in `<examples>` (<WidgetRef kind="lines" fileId="few-shot-examples.xml" startLine={1} endLine={5}>few-shot-examples.xml</WidgetRef>) is far more effective than stacking extra paragraphs of warnings.
+
+### 1. Teach Ambiguous-Case Reasoning
+
+Trivial happy-path examples barely move accuracy. Pick borderline snippets (<WidgetRef kind="node" id="node_ambiguity_ex">Ambiguous Examples</WidgetRef>) where two inputs look similar on the surface—such as an intentional cache fallback versus a silently swallowed error—and show **why** one is reported and the other is skipped.
+
+### 2. Lock Consistent Output Structure
+
+Every `<example>` output should follow the exact field contract you expect in production—such as `location`, `issue`, `severity`, and `suggested_fix` (<WidgetRef kind="node" id="node_format_ex">Format Examples</WidgetRef>). Mixing formats inside your examples teaches Claude to mix formats in production.
+
+### 3. Generalize Across Varied Document Layouts
+
+If all examples show clean PDF tables, extraction drops or hallucinates fields when a real invoice arrives as a plain-text email thread or memo (<WidgetRef kind="node" id="node_layout_ex">Layout Variety</WidgetRef>). Span diverse input layouts inside those 2–4 examples.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect the drift across <WidgetRef kind="step" stepIndex={0}>Step 1</WidgetRef>–<WidgetRef kind="step" stepIndex={2}>Step 3</WidgetRef>, and enable all three few-shot toggles (or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

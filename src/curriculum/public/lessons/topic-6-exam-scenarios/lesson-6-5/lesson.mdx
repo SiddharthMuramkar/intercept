@@ -1,0 +1,32 @@
+## Scenario 5 Architecture: Unattended CI/CD Code Review & Batch Sweeps
+
+Exam Scenario 5 (*Claude Code for Continuous Integration*) combines **Domain 3** (Task 3.6 headless flags, caps, `REVIEW.md`, Action token rules) with **Domain 4** (explicit report-vs-skip criteria, few-shot calibration, independent multi-pass review, and sync vs Message Batches timing) plus **Domain 1** (multi-stage decomposition).
+
+### 1. v1.2 Headless Execution & Guardrails
+
+Every unattended runner needs all four layers wired simultaneously (<WidgetRef kind="node" id="node_cli">Headless -p / --bare</WidgetRef>, <WidgetRef kind="node" id="node_guardrails">Caps & dontAsk</WidgetRef>, <WidgetRef kind="lines" fileId="pr-review.yml" startLine={7} endLine={9}>lines 7–9</WidgetRef>):
+
+- **Always pass `-p` / `--print`** so Claude exits cleanly instead of hanging on stdin. Keep `--bare` off when `--settings` hooks must run.
+- **Bound autonomy with `dontAsk`, `--max-turns`, and `--max-budget-usd`**, never `bypassPermissions` on shared runners.
+- **Use `--append-system-prompt`** to preserve built-in git/tool defaults; reserve `--system-prompt` strictly for full custom replacement. Place PR-only guidance inside <WidgetRef kind="lines" fileId="REVIEW.md" startLine={1} endLine={4}>`REVIEW.md`</WidgetRef> so coding preferences in `CLAUDE.md` stay clean.
+- **Validate `--output-format json --json-schema` after `jq .is_error`** (<WidgetRef kind="node" id="node_output">JSON Schema & is_error</WidgetRef>), and avoid overriding `GITHUB_TOKEN` on <WidgetRef kind="node" id="node_trigger">PR Trigger & App Token</WidgetRef>.
+
+### 2. Low-False-Positive Multi-Pass Review & Sync vs Batch
+
+- **Explicit criteria + few-shot (`prompt-output-comparator`, Lessons 4.1, 4.2, 4.6):** Replace vague *"be careful"* text with explicit report-vs-skip rules and 2–4 ambiguous examples, disabling persistently noisy categories until tuned.
+- **Independent multi-pass review (<WidgetRef kind="node" id="node_dedup">Fresh Review & Dedup</WidgetRef>):** Never rely on the authoring session reviewing its own diff. Launch a **fresh reviewer instance**, split large diffs into **per-file + cross-file** passes, and inject prior PR findings so repeat pushes emit net-new issues only.
+- **Sync pre-merge vs Message Batches (`batch-vs-realtime-calculator`, Lesson 4.5):** Blocking PR gates require synchronous calls; asynchronous overnight repository audits fit Message Batches API with `custom_id` correlation, selective retry, and pre-batch prompt tuning.
+
+### Companion Engines Composed in Scenario 5
+
+| Concern | Companion Engine | Topic Lesson |
+| :--- | :--- | :--- |
+| Headless flags, caps, `REVIEW.md`, `is_error`, dedup | `ci-pipeline-simulator` | *This Lesson* |
+| Explicit criteria, few-shot & multi-pass review design | `prompt-output-comparator` | Lessons 4.1, 4.2, 4.6 |
+| Sync blocking gates vs Message Batches overnight sweeps | `batch-vs-realtime-calculator` | Lesson 4.5 |
+| Schema validation & feedback retry loops | `schema-retry-pipeline` | Lesson 4.4 |
+| Multi-stage workflow decomposition | `orchestration-graph-lab` | Lesson 1.6 |
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> at <WidgetRef kind="step" stepIndex={1}>Headless -p / --bare</WidgetRef> to inspect every CI failure mode stacked at once. Repair the pipeline or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>, then take the 4-item cross-domain Test.

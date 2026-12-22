@@ -1,0 +1,22 @@
+## Pick the Narrowest Built-In Tool First
+
+Reading every file in a repository upfront floods the context window and hides the exact callers you need. Effective Claude Code workflows pair **content search (`Grep`)**, **path search (`Glob`)**, **selective reads (`Read`)**, and **reliable edits (`Edit` → `Read` + `Write` fallback)**.
+
+### 1. `Grep` vs `Glob`
+
+Use the <WidgetRef kind="node" id="node_search">Grep vs Glob</WidgetRef> rule:
+
+- **`Grep`:** Searches **file contents** (function callers, error strings, import statements).
+- **`Glob`:** Matches **file paths** (`**/*.test.tsx`, extensions, directory layout).
+
+### 2. `Edit` Unique-Anchor Fallback
+
+`Edit` replaces targeted text using a **unique anchor match** (<WidgetRef kind="node" id="node_edit">Edit Fallback</WidgetRef>). When `Edit` fails because the anchor appears multiple times, stop retrying the same match and fall back to **`Read` full file → `Write`**.
+
+### 3. Incremental Exploration & Wrapper Export Tracing
+
+Start with `Grep` to find entry points, then call `Read` selectively to follow imports (<WidgetRef kind="node" id="node_trace">Wrapper Trace</WidgetRef>). When tracing a re-export wrapper (<WidgetRef kind="lines" fileId="wrapper.ts" startLine={1} endLine={2}>wrapper.ts</WidgetRef>), list all exported names first and then `Grep` each name across the codebase.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect the three tasks from <WidgetRef kind="step" stepIndex={0}>Step 1</WidgetRef> to <WidgetRef kind="step" stepIndex={2}>Step 3</WidgetRef>, and switch to the right fallback matching <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>.

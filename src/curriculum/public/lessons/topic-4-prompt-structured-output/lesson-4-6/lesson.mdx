@@ -1,0 +1,22 @@
+## Why Bigger Context Windows and Self-Review Still Miss Bugs
+
+Asking the same Claude session that wrote a pull request to *"double-check its own work"* suffers from **reasoning anchoring**: the model sees its prior justifications and defends its own assumptions—even when extra thinking budget is enabled. Similarly, dumping a 22-file PR into one prompt invites **attention dilution** and contradictory feedback.
+
+### 1. Launch an Independent Fresh Reviewer Instance
+
+Give the reviewer a clean context (<WidgetRef kind="node" id="node_fresh_instance">Fresh Instance</WidgetRef>) containing only the diff, explicit report/skip criteria, and target contracts—never the generator's internal reasoning transcript (<WidgetRef kind="lines" fileId="review-pipeline.md" startLine={1} endLine={1}>pipeline step 1</WidgetRef>).
+
+### 2. Split Large PRs Into Per-File + Cross-File Passes
+
+Replace a single monolithic review with two complementary stages (<WidgetRef kind="lines" fileId="review-pipeline.md" startLine={2} endLine={3}>pipeline steps 2–3</WidgetRef>):
+
+- **Per-file local passes** (<WidgetRef kind="node" id="node_per_file_pass">Per-File Pass</WidgetRef>): inspect individual diffs cleanly for local bugs, edge cases, and security flaws.
+- **Cross-file integration pass** (<WidgetRef kind="node" id="node_cross_file_pass">Cross-File Pass</WidgetRef>): verify renamed fields, shared interfaces, and data flow across module boundaries.
+
+### 3. Add a Calibrated Verification Pass
+
+Before posting blocking comments, run a focused verification pass (<WidgetRef kind="node" id="node_verify_route">Verify & Route</WidgetRef>) that checks each candidate finding against actual callers and assigns **per-finding confidence** so high-confidence defects surface immediately while low-confidence suspicions route to human review or suppress.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, step through all four stages, and enable every multi-pass safeguard (or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

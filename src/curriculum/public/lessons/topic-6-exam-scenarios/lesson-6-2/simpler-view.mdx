@@ -1,0 +1,15 @@
+## Everyday Analogy: House Rules vs Locks vs Smoke Alarms
+
+Running Claude Code across a team repo works just like managing a shared building:
+
+- **`CLAUDE.md` is the posted house style guide** (polite expectations—people try to follow it, but it cannot physically stop someone).
+- **`settings.json` deny rules are locked doors** (hard prohibitions that block risky commands even if someone asks politely).
+- **Hooks are automatic sprinklers and alarms** (actions that *always* fire when a file is edited or a command runs).
+- **`.claude/rules/` globs are room-specific checklists** that appear only when you walk into matching files instead of taping every checklist onto the front door.
+
+## Quick Synthesis Checklist
+
+1. **Commit team rules to VCS**; keep `~/.claude/` strictly personal.
+2. **Use `settings.json` (never `~/.claude.json`)** for permissions and hooks.
+3. **Target scattered file types with valid YAML `paths:` globs** in `.claude/rules/`.
+4. **Use Plan Mode for wide ambiguous changes**, Direct Execution for small clear fixes, and remember **`fork_session` never reverts files on disk**.

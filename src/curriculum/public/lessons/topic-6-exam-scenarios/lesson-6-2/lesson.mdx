@@ -1,0 +1,34 @@
+## Scenario 2 Architecture: Reliable Team Code Generation
+
+Exam Scenario 2 (*Code Generation with Claude Code*) pairs **Domain 3** (config hierarchy, enforcement triad, skills, `.claude/rules/`, plan mode, iterative refinement) with **Domain 1** (session branching/resumption) and **Domain 5** (large-codebase context hygiene). Every high-leverage exam trap here reduces to **putting each rule in the narrowest layer that actually enforces or loads it**.
+
+### 1. The Enforcement Triad & 5-Tier Precedence
+
+Separate advisory preferences from enforceable constraints across <WidgetRef kind="node" id="node_project">Shared Project</WidgetRef> and <WidgetRef kind="node" id="node_managed">Managed Policy</WidgetRef>:
+
+- **Advisory conventions → `CLAUDE.md`** (<WidgetRef kind="lines" fileId="CLAUDE.md" startLine={1} endLine={4}>lines 1–4</WidgetRef>). Note that `@import` expands **eagerly at startup**—it improves maintainability, never startup token savings.
+- **Hard prohibitions → `.claude/settings.json` `permissions.deny`** (<WidgetRef kind="lines" fileId="settings.json" startLine={2} endLine={5}>lines 2–5</WidgetRef>). Placing permissions or hooks inside `~/.claude.json` silently fails.
+- **Must-run actions → Hooks** (<WidgetRef kind="lines" fileId="settings.json" startLine={6} endLine={8}>lines 6–8</WidgetRef>). Formatting, linting, or blocking unapproved mutations run deterministically outside model discretion.
+
+Never store team-shared rules in <WidgetRef kind="node" id="node_user">User Scope</WidgetRef> (`~/.claude/CLAUDE.md`), which teammates never receive on clone.
+
+### 2. Conditional Loading, Workflow Selection & Session Safety
+
+- **Scattered conventions (`.claude/rules/`):** Place cross-directory rules in `.claude/rules/specs.md` with valid YAML `paths:` globs (<WidgetRef kind="lines" fileId="rules/specs.md" startLine={1} endLine={5}>lines 1–5</WidgetRef>) rather than duplicating subdirectory `CLAUDE.md` files or bloating root context. Note that bulk shell edits (`sed -i`) bypass `Read`/`Edit`-triggered conditional loading.
+- **Skills vs legacy commands:** Shared on-demand playbooks live in `.claude/skills/<name>/SKILL.md` with `context: fork` when exploration would pollute the main thread.
+- **Plan mode vs Direct Execution & Concrete I/O:** Use **plan mode** for ambiguous multi-file refactors and architectural migrations (paired with a read-only `Explore` subagent); use direct execution for scoped single-file fixes with a clear repro trace. Iterate with concrete input/output examples and failing tests rather than vague prose.
+- **Session branching (`orchestration-graph-lab`, Lesson 1.7):** `fork_session` branches **conversation history only**—on-disk edits remain mutated until reverted via git or checkpointing.
+
+### Companion Engines Composed in Scenario 2
+
+| Concern | Companion Engine | Topic Lesson |
+| :--- | :--- | :--- |
+| 5-tier cascade, enforcement triad, `.claude/rules/`, plan mode | `claude-config-cascade` | *This Lesson* |
+| PreToolUse / PostToolUse enforcement verification | `hook-lifecycle-sandbox` | Lesson 3.5 |
+| `fork_session` vs `--resume` & disk state warnings | `orchestration-graph-lab` | Lesson 1.7 |
+| Built-in `Read`/`Edit`/`Write`/`Grep`/`Glob` precision | `tool-schema-workbench` | Lesson 2.5 |
+| Large-codebase exploration budget & `/compact` | `context-window-budgeter` | Lesson 5.4 |
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> at <WidgetRef kind="step" stepIndex={4}>User Scope</WidgetRef> to trigger eight stacked misconfigurations across scope, permissions, hooks, `@import`, YAML frontmatter, and bulk `sed -i`. Repair them or compare against <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef> before launching the 4-item Test.

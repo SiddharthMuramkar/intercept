@@ -1,0 +1,14 @@
+## Everyday Analogy: The Required Form Box
+
+Imagine a paper intake form where *"PO Number"* is stamped **REQUIRED — DO NOT LEAVE BLANK**. If a customer drops off a receipt without a PO number, a rushed clerk invents `"PO-00000"` just to pass the desk check. The form looks complete, yet the data is fake.
+
+- **Shape ≠ truth:** A JSON Schema checks that every box has the right shape (text vs number), *not* that the math adds up or that the value existed in the document.
+- **Allow "N/A":** Making optional fields nullable tells Claude *"write `null` if it isn't in the text — never guess."*
+- **Add an "Other" box:** Give novel categories `"unclear"` or `"other"` plus a detail note instead of forcing them into the wrong slot.
+
+## Quick Checklist
+
+1. Force structured extraction (see Runtime Note for current API syntax).
+2. Make potentially absent fields optional/nullable.
+3. Add `"unclear"` / `"other"` + detail string for extensible enums.
+4. Always run separate semantic validation after JSON parsing.

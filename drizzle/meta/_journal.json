@@ -36,6 +36,76 @@
       "when": 1797904402694,
       "tag": "0004_curriculum_catalog_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797908727252,
+      "tag": "0005_assessment_and_memory",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797908727948,
+      "tag": "0006_assessment_and_memory_rls_and_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797910530292,
+      "tag": "0007_tutor_sessions_and_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797910530723,
+      "tag": "0008_tutor_rls_and_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797911525804,
+      "tag": "0009_rag_chunks",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797911530304,
+      "tag": "0010_rag_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797912741619,
+      "tag": "0011_scenario_drills",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797912742078,
+      "tag": "0012_scenario_drills_rls_and_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797913322029,
+      "tag": "0013_mock_exam_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797913322966,
+      "tag": "0014_mock_exam_rls_and_grants",
+      "breakpoints": true
     }
   ]
 }

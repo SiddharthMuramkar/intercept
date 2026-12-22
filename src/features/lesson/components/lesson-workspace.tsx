@@ -50,6 +50,8 @@ export interface LessonWorkspaceProps extends Omit<LessonPaneProps, "runtimeNote
   readonly skipToTestHref: string;
   readonly initialLayout: LessonLayout;
   readonly runtimeNotes: ReactNode;
+  /** An in-progress Test attempt locks the Tutor (no hints during an assessment). */
+  readonly tutorLocked?: boolean;
 }
 
 function subscribeToResize(onChange: () => void) {
@@ -182,6 +184,7 @@ function WorkspaceBody(props: LessonWorkspaceProps) {
 
   const widgetPane = (
     <section
+      id="lesson-widget"
       aria-label="Widget"
       data-pane="widget"
       data-testid="pane-widget"
@@ -225,7 +228,11 @@ function WorkspaceBody(props: LessonWorkspaceProps) {
         {announcement}
       </p>
       {viewport === "mobile" ? (
-        <MobilePanes widget={widgetPane} lesson={lessonPane} />
+        <MobilePanes
+          widget={widgetPane}
+          lesson={lessonPane}
+          tutorLocked={props.tutorLocked === true}
+        />
       ) : (
         <DesktopPanes
           mode={viewport}
@@ -234,7 +241,7 @@ function WorkspaceBody(props: LessonWorkspaceProps) {
           rightColumn={
             <div className="flex h-full min-h-0 flex-col" data-testid="right-column">
               {lessonPane}
-              <TutorDock />
+              <TutorDock locked={props.tutorLocked === true} />
             </div>
           }
         />
@@ -313,7 +320,15 @@ const MOBILE_TABS: readonly { id: WorkspacePane; label: string }[] = [
   { id: "tutor", label: "Tutor" },
 ];
 
-function MobilePanes({ widget, lesson }: { widget: ReactNode; lesson: ReactNode }) {
+function MobilePanes({
+  widget,
+  lesson,
+  tutorLocked,
+}: {
+  widget: ReactNode;
+  lesson: ReactNode;
+  tutorLocked: boolean;
+}) {
   const activePane = useLessonStore((s) => s.activePane);
   const setActivePane = useLessonStore((s) => s.setActivePane);
   const store = useLessonStoreApi();
@@ -385,7 +400,7 @@ function MobilePanes({ widget, lesson }: { widget: ReactNode; lesson: ReactNode 
         hidden={activePane !== "tutor"}
         className="min-h-0 flex-1 overflow-y-auto"
       >
-        <TutorDock forceOpen />
+        <TutorDock forceOpen locked={tutorLocked} />
       </div>
     </>
   );

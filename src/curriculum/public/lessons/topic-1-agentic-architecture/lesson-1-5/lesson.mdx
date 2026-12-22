@@ -1,0 +1,26 @@
+## Agent SDK Hook Lifecycle: Interception & Normalization
+
+Agent SDK hooks separate **deterministic runtime enforcement** from probabilistic model reasoning (<WidgetRef kind="lines" fileId="sdk-hooks.ts" startLine={1} endLine={17}>sdk-hooks.ts</WidgetRef>).
+
+### 1. `PreToolUse` vs. `PostToolUse` vs. `Stop`
+
+- **`PreToolUse`** (<WidgetRef kind="node" id="node_pre_tool_use">PreToolUse Hook</WidgetRef>) runs **before** the tool executes. Use it to `deny`, `defer`, `ask`, `allow`, or rewrite arguments via `updatedInput`.
+- **`PostToolUse`** (<WidgetRef kind="node" id="node_post_tool_use">PostToolUse Hook</WidgetRef>) runs **after** the tool returns. It **cannot undo side effects** or rewrite OTel audit logs—use `updatedToolOutput` to normalize heterogeneous payloads (Unix epoch seconds, numeric status codes, inconsistent field names) before Claude reads them.
+- **`Stop`** (<WidgetRef kind="node" id="node_stop_hook">Stop Hook</WidgetRef>) runs when a turn completes normally—ideal for saving durable checkpoints.
+
+### 2. Multi-Hook Precedence & Deny Rules
+
+When multiple `PreToolUse` hooks match the same call, the **most restrictive verdict wins**:
+
+**`deny` > `defer` > `ask` > `allow` > `none`**
+
+And even if every hook returns `"allow"`, static **deny rules** (`disallowedTools` / settings deny — <WidgetRef kind="node" id="node_deny_rules">Deny & Ask Rules</WidgetRef>) still block execution.
+
+### 3. Two Subtle Hook Traps
+
+1. **Shell-hook exit codes:** Exit **`2`** blocks unconditionally—even when stdout JSON says `"allow"`. Exit **`1`** (or exit `0`) with invalid JSON fails **open** unless `onFailure: "block"` is configured!
+2. **`updatedInput` replaces the entire object:** Returning only `{ amountUsd: 500 }` silently strips `accountId` and `memo`. Always emit every unchanged required field alongside your override.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, toggle exit code `1` vs `2` and `PreToolUse` vs `PostToolUse` to watch the live precedence trace change, then repair all four invariants (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

@@ -33,6 +33,10 @@ export type TestDebriefTutorContext =
   | { readonly status: "in_progress" }
   | { readonly status: "submitted"; readonly contextPrefix: string };
 
+export type DrillDebriefTutorContext =
+  | { readonly status: "unanswered" }
+  | { readonly status: "submitted"; readonly contextPrefix: string };
+
 export interface TutorHandlerDeps {
   readonly auth: AuthPort;
   readonly db: AppDb;
@@ -44,6 +48,11 @@ export interface TutorHandlerDeps {
     learnerId: string,
     attemptId: string,
   ) => Promise<TestDebriefTutorContext | null>;
+  readonly resolveDrillDebriefContext?: (
+    learnerId: string,
+    drillId: string,
+    itemId: string,
+  ) => Promise<DrillDebriefTutorContext | null>;
   readonly maxCompletionTokens?: number;
 }
 
@@ -53,9 +62,11 @@ const UuidSchema = z.string().uuid();
 const PostMessageBodySchema = z
   .object({
     sessionId: z.string().uuid().optional(),
-    scopeType: z.enum(["lesson", "test_debrief"]),
+    scopeType: z.enum(["lesson", "test_debrief", "drill_debrief"]),
     lessonId: z.string().min(1).max(64).optional(),
     attemptId: z.string().uuid().optional(),
+    drillId: z.string().uuid().optional(),
+    itemId: z.string().min(1).max(64).optional(),
     message: z.string().trim().min(1).max(4_000),
     widgetSnapshot: z.unknown().optional(),
     escalatedFromSimplerView: z.boolean().optional(),
@@ -125,6 +136,12 @@ function parseScopeFromQuery(url: URL): TutorSessionScope | null {
     if (!attemptId || !UuidSchema.safeParse(attemptId).success) return null;
     return { scopeType: "test_debrief", attemptId };
   }
+  if (scopeType === "drill_debrief") {
+    const drillId = url.searchParams.get("drillId");
+    const itemId = url.searchParams.get("itemId");
+    if (!drillId || !UuidSchema.safeParse(drillId).success || !itemId) return null;
+    return { scopeType: "drill_debrief", drillId, drillItemId: itemId };
+  }
   return null;
 }
 
@@ -140,13 +157,30 @@ export async function handleTutorSessionGet(
   if (!scope) {
     return failure(
       "invalid_scope",
-      "Expected scopeType=lesson&lessonId=... or scopeType=test_debrief&attemptId=<uuid>.",
+      "Expected scopeType=lesson&lessonId=..., scopeType=test_debrief&attemptId=<uuid>, or scopeType=drill_debrief&drillId=<uuid>&itemId=...",
       400,
     );
   }
 
   if (await deps.hasActiveTestAttempt(auth.learnerId)) {
     return json({ locked: true, reason: "active_test_attempt", session: null, messages: [] }, 200);
+  }
+
+  if (scope.scopeType === "drill_debrief" && deps.resolveDrillDebriefContext) {
+    const drillCtx = await deps.resolveDrillDebriefContext(
+      auth.learnerId,
+      scope.drillId ?? "",
+      scope.drillItemId ?? "",
+    );
+    if (!drillCtx) {
+      return failure("drill_item_not_found", "Scenario Drill item not found.", 404);
+    }
+    if (drillCtx.status !== "submitted") {
+      return json(
+        { locked: true, reason: "unanswered_drill_item", session: null, messages: [] },
+        200,
+      );
+    }
   }
 
   const service = buildService(deps);
@@ -245,7 +279,7 @@ export async function handleTutorMessagePost(
     scope = { scopeType: "lesson", lessonId: input.lessonId };
     contextPrefix = lessonCtx.contextPrefix;
     validTargets = lessonCtx.validTargets;
-  } else {
+  } else if (input.scopeType === "test_debrief") {
     if (!input.attemptId) {
       return failure(
         "invalid_scope",
@@ -266,6 +300,39 @@ export async function handleTutorMessagePost(
     }
     scope = { scopeType: "test_debrief", attemptId: input.attemptId };
     contextPrefix = debriefCtx.contextPrefix;
+    validTargets = null;
+  } else {
+    if (!input.drillId || !input.itemId) {
+      return failure(
+        "invalid_scope",
+        "drillId and itemId are required for Scenario Drill debrief Tutor requests.",
+        400,
+      );
+    }
+    if (!deps.resolveDrillDebriefContext) {
+      return failure(
+        "drill_debrief_unavailable",
+        "Scenario Drill debrief Tutor is unavailable.",
+        503,
+      );
+    }
+    const drillCtx = await deps.resolveDrillDebriefContext(
+      auth.learnerId,
+      input.drillId,
+      input.itemId,
+    );
+    if (!drillCtx) {
+      return failure("drill_item_not_found", "Scenario Drill item not found.", 404);
+    }
+    if (drillCtx.status !== "submitted") {
+      return failure(
+        "tutor_locked_unanswered_item",
+        "Submit this Scenario Drill item to unlock Tutor debrief coaching.",
+        409,
+      );
+    }
+    scope = { scopeType: "drill_debrief", drillId: input.drillId, drillItemId: input.itemId };
+    contextPrefix = drillCtx.contextPrefix;
     validTargets = null;
   }
 

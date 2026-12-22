@@ -30,6 +30,8 @@ export const tutorSessions = pgTable(
     scopeType: text("scope_type").notNull(),
     lessonId: text("lesson_id"),
     attemptId: uuid("attempt_id"),
+    drillId: uuid("drill_id"),
+    drillItemId: text("drill_item_id"),
     mockSessionId: uuid("mock_session_id"),
     status: text("status").notNull().default("active"),
     supersededBySessionId: uuid("superseded_by_session_id").references(
@@ -57,7 +59,7 @@ export const tutorSessions = pgTable(
       .where(sql`${table.reasoningPrunedAt} IS NULL`),
     check(
       "tutor_sessions_scope_type_check",
-      sql`${table.scopeType} IN ('lesson', 'test_debrief', 'mock_debrief')`,
+      sql`${table.scopeType} IN ('lesson', 'test_debrief', 'drill_debrief', 'mock_debrief')`,
     ),
     check(
       "tutor_sessions_status_check",

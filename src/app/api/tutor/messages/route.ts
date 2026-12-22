@@ -6,6 +6,7 @@ import { hasActiveTestAttempt } from "@/lib/assessment/test-service";
 import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
 import {
   getRuntimeLithosAiAdapter,
+  resolveDrillDebriefTutorContext,
   resolveLessonTutorContext,
   resolveTestDebriefTutorContext,
 } from "@/lib/tutor/runtime";
@@ -24,5 +25,7 @@ export async function POST(request: NextRequest) {
     resolveLessonContext: resolveLessonTutorContext,
     resolveTestDebriefContext: (learnerId, attemptId) =>
       resolveTestDebriefTutorContext(db, clock, learnerId, attemptId),
+    resolveDrillDebriefContext: (learnerId, drillId, itemId) =>
+      resolveDrillDebriefTutorContext(db, clock, learnerId, drillId, itemId),
   });
 }

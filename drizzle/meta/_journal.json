@@ -64,6 +64,20 @@
       "when": 1797910530723,
       "tag": "0008_tutor_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797912043557,
+      "tag": "0009_scenario_drills",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797912044147,
+      "tag": "0010_scenario_drills_rls_and_grants",
+      "breakpoints": true
     }
   ]
 }

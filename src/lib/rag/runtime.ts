@@ -13,23 +13,55 @@ import {
   TEI_LIVE_TIMEOUT_MS,
 } from "@/core/rag/constants";
 import type { RagRetrieverPort, RetrievalFallbackNotice } from "@/core/rag/types";
-import type { AppDb } from "@/db/client";
+import { type AppDb, getDb } from "@/db/client";
+import {
+  persistTransientBreakerState,
+  recordAiCallTelemetry,
+} from "@/db/repositories/observability";
 import { searchRagChunksHybrid } from "@/db/repositories/rag";
+import { getRuntimeLogger } from "@/lib/observability/logger";
 import { createParallelSearchAdapter } from "./parallel-adapter";
 import { createTeiEmbeddingAdapter, embedQueryWithBreaker } from "./tei-adapter";
 
 const sharedClock = new SystemClock();
 
+function persistBreakerTransition(
+  breakerKey: "tei_local" | "parallel_upstream",
+  cooldownMs: number,
+) {
+  return (change: {
+    readonly prevState: "closed" | "open" | "half_open";
+    readonly nextState: "closed" | "open" | "half_open";
+    readonly consecutiveFailures: number;
+  }) => {
+    void persistTransientBreakerState(getDb(), {
+      breakerKey,
+      state: change.nextState,
+      failureCount: change.consecutiveFailures,
+      cooldownMs,
+      now: sharedClock.now(),
+    }).catch((error) => {
+      getRuntimeLogger().warn("Failed to persist transient breaker transition", {
+        breakerKey,
+        nextState: change.nextState,
+        err: error instanceof Error ? error.message : String(error),
+      });
+    });
+  };
+}
+
 const sharedTeiBreaker = new CircuitBreaker({
   failureThreshold: TEI_BREAKER_THRESHOLD,
   cooldownMs: TEI_BREAKER_COOLDOWN_MS,
   clock: sharedClock,
+  onStateChange: persistBreakerTransition("tei_local", TEI_BREAKER_COOLDOWN_MS),
 });
 
 const sharedParallelBreaker = new CircuitBreaker({
   failureThreshold: PARALLEL_BREAKER_THRESHOLD,
   cooldownMs: PARALLEL_BREAKER_COOLDOWN_MS,
   clock: sharedClock,
+  onStateChange: persistBreakerTransition("parallel_upstream", PARALLEL_BREAKER_COOLDOWN_MS),
 });
 
 const EMBEDDINGS_FALLBACK_NOTICE: RetrievalFallbackNotice = {
@@ -72,7 +104,21 @@ export function getRuntimeParallelSearchAdapter(): SearchPort | null {
     return null;
   }
   const baseUrl = process.env.PARALLEL_BASE_URL?.trim() || undefined;
-  return createParallelSearchAdapter({ apiKey, baseUrl });
+  const logger = getRuntimeLogger();
+  return createParallelSearchAdapter({
+    apiKey,
+    baseUrl,
+    onCallComplete: async (event) => {
+      try {
+        await recordAiCallTelemetry(getDb(), event);
+      } catch (error) {
+        logger.warn("Failed to persist Parallel call telemetry", {
+          purpose: event.purpose,
+          err: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+  });
 }
 
 export function createRuntimeRagRetriever(db: AppDb): RagRetrieverPort {

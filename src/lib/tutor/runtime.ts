@@ -5,13 +5,16 @@ import type { TutorModelPort } from "@/core/ports/tutor-model";
 import { LITHOSAI_BASE_URL, LITHOSAI_TUTOR_MODEL } from "@/core/tutor/constants";
 import { LithosAiError } from "@/core/tutor/errors";
 import { createLithosAiAdapter } from "@/core/tutor/lithosai-adapter";
-import type { AppDb } from "@/db/client";
+import { type AppDb, getDb, getPool } from "@/db/client";
+import { recordAiCallTelemetry } from "@/db/repositories/observability";
 import { getRegisteredLesson } from "@/features/lesson/server/lesson-registry";
 import type { LessonTutorContext, TestDebriefTutorContext } from "@/lib/api/tutor-handler";
 import { getStaticAssessmentCatalog } from "@/lib/assessment/static-catalog";
 import { getTestAttempt } from "@/lib/assessment/test-service";
 import { getRuntimeMockExamCatalog } from "@/lib/mock-exam/runtime-catalog";
 import { getMockExamSession } from "@/lib/mock-exam/service";
+import { getRuntimeLogger } from "@/lib/observability/logger";
+import { evaluateAndDispatchOpsAlerts } from "@/lib/observability/ops-monitor";
 
 export { resolveDrillDebriefTutorContext } from "@/lib/drills/drill-debrief-context";
 
@@ -19,7 +22,9 @@ export { resolveDrillDebriefTutorContext } from "@/lib/drills/drill-debrief-cont
  * Runtime-only LithosAI adapter factory (reads env dynamically on every call so
  * zero URLs or keys are ever baked into Docker images at build time).
  */
-export function getRuntimeLithosAiAdapter(): TutorModelPort {
+export function getRuntimeLithosAiAdapter(options?: {
+  readonly maxPreFirstChunkRetries?: number;
+}): TutorModelPort {
   const apiKey = process.env.LITHOSAI_API_KEY?.trim() ?? "";
   if (!apiKey) {
     const missingKeyError = () =>
@@ -48,7 +53,32 @@ export function getRuntimeLithosAiAdapter(): TutorModelPort {
   }
   const baseUrl = process.env.LITHOSAI_BASE_URL?.trim() || LITHOSAI_BASE_URL;
   const model = process.env.LITHOSAI_MODEL?.trim() || LITHOSAI_TUTOR_MODEL;
-  return createLithosAiAdapter({ apiKey, baseUrl, model });
+  const logger = getRuntimeLogger();
+  return createLithosAiAdapter({
+    apiKey,
+    baseUrl,
+    model,
+    ...(options?.maxPreFirstChunkRetries !== undefined
+      ? { maxPreFirstChunkRetries: options.maxPreFirstChunkRetries }
+      : {}),
+    onCallComplete: async (event) => {
+      try {
+        await recordAiCallTelemetry(getDb(), event);
+      } catch (error) {
+        logger.warn("Failed to persist LithosAI call telemetry", {
+          purpose: event.purpose,
+          err: error instanceof Error ? error.message : String(error),
+        });
+      }
+      if (event.httpStatus === 401) {
+        void evaluateAndDispatchOpsAlerts({
+          db: getDb(),
+          pool: getPool(),
+          logger,
+        }).catch(() => undefined);
+      }
+    },
+  });
 }
 
 /**

@@ -419,6 +419,10 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
             tools,
             maxCompletionTokens,
             signal: input.signal,
+            telemetry: {
+              purpose: step === 0 ? "tutor_turn" : "tutor_tool_step",
+              turnIndex: session.learnerTurnCount + 1,
+            },
           })) {
             if (ev.type === "thinking_started") {
               yield { type: "status", phase: "thinking" };

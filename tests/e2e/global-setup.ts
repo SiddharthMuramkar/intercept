@@ -7,12 +7,14 @@ import { promisify } from "node:util";
 import { createDbClient } from "@/db/client";
 import { startEphemeralPg18 } from "../helpers/pg18-harness";
 import { seedMockFixtureMetadata } from "../helpers/seed-mock-fixture";
+import { startAlertWebhookStub } from "./helpers/alert-webhook-stub";
 import { startLithosAiStub } from "./helpers/lithosai-stub";
 import { startParallelStub, startTeiStub } from "./helpers/rag-stubs";
 
 const execFileAsync = promisify(execFile);
 
 export const E2E_COOKIE_PASSWORD = "intercept_e2e_cookie_password_at_least_32_chars_ok";
+export const E2E_OPS_HEALTH_TOKEN = "intercept_e2e_ops_health_token_32chars_ok";
 
 export async function getFreeLocalhostPort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -82,6 +84,7 @@ export default async function globalSetup() {
   const lithosStub = await startLithosAiStub();
   const teiStub = await startTeiStub();
   const parallelStub = await startParallelStub();
+  const alertWebhookStub = await startAlertWebhookStub();
 
   // Temp external cached docs fixture (strictly outside Git; cleaned up in teardown).
   const tmpCachedDocsDir = fs.mkdtempSync(path.join(os.tmpdir(), "intercept-e2e-cached-docs-"));
@@ -154,6 +157,7 @@ export default async function globalSetup() {
       process.stderr.write(ragIngestResult.stderr);
     }
   } catch (error) {
+    await alertWebhookStub.close();
     await parallelStub.close();
     await teiStub.close();
     await lithosStub.close();
@@ -186,6 +190,8 @@ export default async function globalSetup() {
     PARALLEL_API_KEY: "parallel-e2e-deterministic-stub",
     PARALLEL_BASE_URL: parallelStub.baseUrl,
     ADMIN_WORKOS_USER_IDS: "user_e2e_operator",
+    OPS_HEALTH_TOKEN: E2E_OPS_HEALTH_TOKEN,
+    OPS_ALERT_WEBHOOK_URL: alertWebhookStub.webhookUrl,
     NEXT_TELEMETRY_DISABLED: "1",
   };
 
@@ -204,6 +210,7 @@ export default async function globalSetup() {
     await waitForHttpHealth(`${baseUrl}/api/health`, serverProcess, 60_000);
   } catch (error) {
     await stopChildProcess(serverProcess);
+    await alertWebhookStub.close();
     await parallelStub.close();
     await teiStub.close();
     await lithosStub.close();
@@ -220,9 +227,12 @@ export default async function globalSetup() {
   process.env.E2E_LITHOSAI_STUB_URL = lithosStub.debugBaseUrl;
   process.env.E2E_TEI_STUB_URL = teiStub.debugBaseUrl;
   process.env.E2E_PARALLEL_STUB_URL = parallelStub.debugBaseUrl;
+  process.env.E2E_ALERT_WEBHOOK_STUB_URL = alertWebhookStub.debugBaseUrl;
+  process.env.E2E_OPS_HEALTH_TOKEN = E2E_OPS_HEALTH_TOKEN;
 
   return async () => {
     await stopChildProcess(serverProcess);
+    await alertWebhookStub.close();
     await parallelStub.close();
     await teiStub.close();
     await lithosStub.close();

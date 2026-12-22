@@ -6,6 +6,12 @@ import { itemKeys as lesson14ItemKeys } from "@/curriculum/keys/tests/topic-1-ag
 import { itemKeys as lesson15ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-5";
 import { itemKeys as lesson16ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-6";
 import { itemKeys as lesson17ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-7";
+import { itemKeys as lesson31ItemKeys } from "@/curriculum/keys/tests/topic-3-claude-code-workflows/lesson-3-1";
+import { itemKeys as lesson32ItemKeys } from "@/curriculum/keys/tests/topic-3-claude-code-workflows/lesson-3-2";
+import { itemKeys as lesson33ItemKeys } from "@/curriculum/keys/tests/topic-3-claude-code-workflows/lesson-3-3";
+import { itemKeys as lesson34ItemKeys } from "@/curriculum/keys/tests/topic-3-claude-code-workflows/lesson-3-4";
+import { itemKeys as lesson35ItemKeys } from "@/curriculum/keys/tests/topic-3-claude-code-workflows/lesson-3-5";
+import { itemKeys as lesson36ItemKeys } from "@/curriculum/keys/tests/topic-3-claude-code-workflows/lesson-3-6";
 import { itemKeys as lesson41ItemKeys } from "@/curriculum/keys/tests/topic-4-prompt-structured-output/lesson-4-1";
 import { itemKeys as lesson42ItemKeys } from "@/curriculum/keys/tests/topic-4-prompt-structured-output/lesson-4-2";
 import { itemKeys as lesson43ItemKeys } from "@/curriculum/keys/tests/topic-4-prompt-structured-output/lesson-4-3";
@@ -25,6 +31,12 @@ import { publicItems as lesson14PublicItems } from "@/curriculum/public/items/te
 import { publicItems as lesson15PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-5";
 import { publicItems as lesson16PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-6";
 import { publicItems as lesson17PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-7";
+import { publicItems as lesson31PublicItems } from "@/curriculum/public/items/tests/topic-3-claude-code-workflows/lesson-3-1";
+import { publicItems as lesson32PublicItems } from "@/curriculum/public/items/tests/topic-3-claude-code-workflows/lesson-3-2";
+import { publicItems as lesson33PublicItems } from "@/curriculum/public/items/tests/topic-3-claude-code-workflows/lesson-3-3";
+import { publicItems as lesson34PublicItems } from "@/curriculum/public/items/tests/topic-3-claude-code-workflows/lesson-3-4";
+import { publicItems as lesson35PublicItems } from "@/curriculum/public/items/tests/topic-3-claude-code-workflows/lesson-3-5";
+import { publicItems as lesson36PublicItems } from "@/curriculum/public/items/tests/topic-3-claude-code-workflows/lesson-3-6";
 import { publicItems as lesson41PublicItems } from "@/curriculum/public/items/tests/topic-4-prompt-structured-output/lesson-4-1";
 import { publicItems as lesson42PublicItems } from "@/curriculum/public/items/tests/topic-4-prompt-structured-output/lesson-4-2";
 import { publicItems as lesson43PublicItems } from "@/curriculum/public/items/tests/topic-4-prompt-structured-output/lesson-4-3";
@@ -55,6 +67,12 @@ export const REGISTERED_PUBLIC_ITEM_SETS: readonly (readonly unknown[])[] = [
   lesson15PublicItems,
   lesson16PublicItems,
   lesson17PublicItems,
+  lesson31PublicItems,
+  lesson32PublicItems,
+  lesson33PublicItems,
+  lesson34PublicItems,
+  lesson35PublicItems,
+  lesson36PublicItems,
   lesson41PublicItems,
   lesson42PublicItems,
   lesson43PublicItems,
@@ -76,6 +94,12 @@ export const REGISTERED_KEY_SETS: readonly (readonly unknown[])[] = [
   lesson15ItemKeys,
   lesson16ItemKeys,
   lesson17ItemKeys,
+  lesson31ItemKeys,
+  lesson32ItemKeys,
+  lesson33ItemKeys,
+  lesson34ItemKeys,
+  lesson35ItemKeys,
+  lesson36ItemKeys,
   lesson41ItemKeys,
   lesson42ItemKeys,
   lesson43ItemKeys,

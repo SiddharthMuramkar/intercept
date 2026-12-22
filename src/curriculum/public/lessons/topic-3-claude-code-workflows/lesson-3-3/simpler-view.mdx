@@ -1,0 +1,6 @@
+## The Simple Version
+
+1. **Scattered files need globs:** When matching files live all over the repo (like `**/*.spec.tsx` or `packages/*/migrations/**/*.sql`), put rules in `.claude/rules/*.md` with a `paths:` list instead of stuffing root `CLAUDE.md`.
+2. **Watch for broken YAML:** Bad frontmatter quietly turns a conditional rule into an always-on rule at startup.
+3. **Editing method matters:** `Read`, `Write`, and `Edit` trigger conditional rules; bulk `sed -i` does not.
+4. **After `/compact`:** Root `CLAUDE.md` comes back automatically, while `paths:` rules return only when you touch a matching file again.

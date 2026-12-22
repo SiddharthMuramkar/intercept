@@ -1,0 +1,7 @@
+## The Simple Version
+
+1. **Always add `-p` in CI** or the runner hangs waiting for someone to type.
+2. **Watch `--bare`:** It speeds up runs by skipping auto-discovery—which also skips `--settings` hooks and OAuth login.
+3. **Set both caps (v1.2):** `--max-turns` stops runaway loops; `--max-budget-usd` caps estimated spend.
+4. **Pick the right prompt flag (v1.2):** `--append-system-prompt` *adds* to defaults; `--system-prompt` *wipes* them out. Put PR review rules in **`REVIEW.md`**.
+5. **Parse safely & dedup:** Use `--output-format json --json-schema`, check `.is_error`, and feed prior PR comments to a fresh review session so it doesn't repeat itself.

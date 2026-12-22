@@ -1,0 +1,311 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import type { AuthPort } from "@/core/ports/auth";
+import { type Clock, SystemClock } from "@/core/ports/clock";
+import type { TutorModelPort } from "@/core/ports/tutor-model";
+import {
+  createTutorSessionService,
+  TutorServiceError,
+  type TutorServiceErrorCode,
+} from "@/core/tutor/session-service";
+import {
+  type TutorClientStreamEvent,
+  type TutorSessionScope,
+  toPublicTutorMessages,
+  toPublicTutorSession,
+} from "@/core/tutor/types";
+import { validateWidgetSnapshot } from "@/core/tutor/widget-sync";
+import type { AppDb } from "@/db/client";
+import {
+  createPostgresTutorRepository,
+  loadFrozenLearnerMemorySnapshot,
+} from "@/db/repositories/tutor-sessions";
+import { resolveVerifiedLearner } from "@/lib/auth/resolve-learner";
+import type { WidgetValidTargets } from "@/widgets/contract";
+import { createTutorSseResponse } from "./tutor-sse";
+
+export interface LessonTutorContext {
+  readonly contextPrefix: string;
+  readonly validTargets: WidgetValidTargets;
+}
+
+export type TestDebriefTutorContext =
+  | { readonly status: "in_progress" }
+  | { readonly status: "submitted"; readonly contextPrefix: string };
+
+export interface TutorHandlerDeps {
+  readonly auth: AuthPort;
+  readonly db: AppDb;
+  readonly model: TutorModelPort;
+  readonly clock?: Clock;
+  readonly hasActiveTestAttempt: (learnerId: string) => Promise<boolean>;
+  readonly resolveLessonContext: (lessonId: string) => Promise<LessonTutorContext | null>;
+  readonly resolveTestDebriefContext: (
+    learnerId: string,
+    attemptId: string,
+  ) => Promise<TestDebriefTutorContext | null>;
+  readonly maxCompletionTokens?: number;
+}
+
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+const UuidSchema = z.string().uuid();
+
+const PostMessageBodySchema = z
+  .object({
+    sessionId: z.string().uuid().optional(),
+    scopeType: z.enum(["lesson", "test_debrief"]),
+    lessonId: z.string().min(1).max(64).optional(),
+    attemptId: z.string().uuid().optional(),
+    message: z.string().trim().min(1).max(4_000),
+    widgetSnapshot: z.unknown().optional(),
+    escalatedFromSimplerView: z.boolean().optional(),
+    modeHint: z.enum(["auto", "explain"]).optional(),
+  })
+  .strict();
+
+const STATUS_BY_ERROR: Record<TutorServiceErrorCode, number> = {
+  tutor_locked_active_test: 409,
+  session_not_found: 404,
+  session_closed: 409,
+  invalid_scope: 400,
+};
+
+function json(body: unknown, status: number): NextResponse {
+  return NextResponse.json(body, { status, headers: NO_STORE });
+}
+
+function failure(error: string, message: string, status: number): NextResponse {
+  return json({ error, message }, status);
+}
+
+async function authenticate(deps: TutorHandlerDeps) {
+  const resolved = await resolveVerifiedLearner(
+    deps.auth,
+    deps.db,
+    deps.clock ?? new SystemClock(),
+  );
+  if (resolved.ok) {
+    return { learnerId: resolved.learner.learnerId, response: null };
+  }
+  return {
+    learnerId: null,
+    response: failure(
+      resolved.code,
+      resolved.code === "email_verification_required"
+        ? "A verified email address is required before accessing Intercept."
+        : resolved.code === "learner_suspended"
+          ? "This Learner record is currently suspended."
+          : "Authentication is required to access this endpoint.",
+      resolved.status,
+    ),
+  };
+}
+
+function buildService(deps: TutorHandlerDeps) {
+  const clock = deps.clock ?? new SystemClock();
+  return createTutorSessionService({
+    repo: createPostgresTutorRepository(deps.db),
+    model: deps.model,
+    clock,
+    hasActiveTestAttempt: deps.hasActiveTestAttempt,
+    loadMemorySnapshot: (learnerId, now) =>
+      loadFrozenLearnerMemorySnapshot(deps.db, learnerId, now),
+    maxCompletionTokens: deps.maxCompletionTokens,
+  });
+}
+
+function parseScopeFromQuery(url: URL): TutorSessionScope | null {
+  const scopeType = url.searchParams.get("scopeType");
+  if (scopeType === "lesson") {
+    const lessonId = url.searchParams.get("lessonId");
+    return lessonId ? { scopeType: "lesson", lessonId } : null;
+  }
+  if (scopeType === "test_debrief") {
+    const attemptId = url.searchParams.get("attemptId");
+    if (!attemptId || !UuidSchema.safeParse(attemptId).success) return null;
+    return { scopeType: "test_debrief", attemptId };
+  }
+  return null;
+}
+
+/** `GET /api/tutor/sessions?scopeType=...` — client-safe transcript (zero reasoning_content). */
+export async function handleTutorSessionGet(
+  request: NextRequest,
+  deps: TutorHandlerDeps,
+): Promise<NextResponse> {
+  const auth = await authenticate(deps);
+  if (auth.response) return auth.response;
+
+  const scope = parseScopeFromQuery(new URL(request.url));
+  if (!scope) {
+    return failure(
+      "invalid_scope",
+      "Expected scopeType=lesson&lessonId=... or scopeType=test_debrief&attemptId=<uuid>.",
+      400,
+    );
+  }
+
+  if (await deps.hasActiveTestAttempt(auth.learnerId)) {
+    return json({ locked: true, reason: "active_test_attempt", session: null, messages: [] }, 200);
+  }
+
+  const service = buildService(deps);
+  const existing = await service.getActiveSession(auth.learnerId, scope);
+  if (!existing) {
+    return json({ locked: false, session: null, messages: [] }, 200);
+  }
+  return json(
+    {
+      locked: false,
+      session: toPublicTutorSession(existing.session),
+      messages: toPublicTutorMessages(existing.messages),
+    },
+    200,
+  );
+}
+
+/** `POST /api/tutor/sessions/:sessionId/close` — closes session & nulls reasoning_content. */
+export async function handleTutorSessionClose(
+  sessionId: string,
+  deps: TutorHandlerDeps,
+): Promise<NextResponse> {
+  const auth = await authenticate(deps);
+  if (auth.response) return auth.response;
+
+  if (!UuidSchema.safeParse(sessionId).success) {
+    return failure("session_not_found", "Tutor Session not found.", 404);
+  }
+
+  const service = buildService(deps);
+  const closed = await service.closeSession(auth.learnerId, sessionId);
+  if (!closed) {
+    return failure("session_not_found", "Tutor Session not found.", 404);
+  }
+  return json(
+    {
+      status: closed.status,
+      sessionId: closed.tutorSessionId,
+      reasoningPruned: closed.reasoningPrunedAt !== null,
+    },
+    200,
+  );
+}
+
+async function readJson(request: NextRequest): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    return undefined;
+  }
+}
+
+/** `POST /api/tutor/messages` — fail-closed Tutor SSE streaming endpoint. */
+export async function handleTutorMessagePost(
+  request: NextRequest,
+  deps: TutorHandlerDeps,
+): Promise<Response> {
+  const auth = await authenticate(deps);
+  if (auth.response) return auth.response;
+
+  const parsedBody = PostMessageBodySchema.safeParse(await readJson(request));
+  if (!parsedBody.success) {
+    return failure("invalid_request", "Invalid Tutor message payload.", 400);
+  }
+  const input = parsedBody.data;
+
+  // Fail closed immediately on active Test attempts (even for forged POSTs).
+  if (await deps.hasActiveTestAttempt(auth.learnerId)) {
+    return failure(
+      "tutor_locked_active_test",
+      "The Tutor is locked while a Test attempt is in progress. Submit your Test to unlock it.",
+      409,
+    );
+  }
+
+  let scope: TutorSessionScope;
+  let contextPrefix: string;
+  let validTargets: WidgetValidTargets | null = null;
+  let widgetSnapshot = null;
+
+  if (input.scopeType === "lesson") {
+    if (!input.lessonId) {
+      return failure("invalid_scope", "lessonId is required for Lesson Tutor requests.", 400);
+    }
+    const lessonCtx = await deps.resolveLessonContext(input.lessonId);
+    if (!lessonCtx) {
+      return failure("lesson_not_found", "Lesson not found.", 404);
+    }
+    if (input.widgetSnapshot !== undefined && input.widgetSnapshot !== null) {
+      const snap = validateWidgetSnapshot(input.widgetSnapshot);
+      if (!snap.ok) {
+        return failure(snap.errorCode, snap.message, 422);
+      }
+      widgetSnapshot = snap.snapshot;
+    }
+    scope = { scopeType: "lesson", lessonId: input.lessonId };
+    contextPrefix = lessonCtx.contextPrefix;
+    validTargets = lessonCtx.validTargets;
+  } else {
+    if (!input.attemptId) {
+      return failure(
+        "invalid_scope",
+        "attemptId is required for Test debrief Tutor requests.",
+        400,
+      );
+    }
+    const debriefCtx = await deps.resolveTestDebriefContext(auth.learnerId, input.attemptId);
+    if (!debriefCtx) {
+      return failure("attempt_not_found", "Test attempt not found.", 404);
+    }
+    if (debriefCtx.status !== "submitted") {
+      return failure(
+        "tutor_locked_active_test",
+        "The Tutor is locked until this Test attempt is submitted.",
+        409,
+      );
+    }
+    scope = { scopeType: "test_debrief", attemptId: input.attemptId };
+    contextPrefix = debriefCtx.contextPrefix;
+    validTargets = null;
+  }
+
+  const abortController = new AbortController();
+  const onRequestAbort = () => abortController.abort();
+  if (request.signal.aborted) {
+    abortController.abort();
+  } else {
+    request.signal.addEventListener("abort", onRequestAbort, { once: true });
+  }
+
+  const service = buildService(deps);
+  const iterator = service.streamTurn({
+    learnerId: auth.learnerId,
+    sessionId: input.sessionId,
+    scope,
+    contextPrefix,
+    validTargets,
+    message: input.message,
+    widgetSnapshot,
+    escalatedFromSimplerView:
+      input.scopeType === "lesson" ? input.escalatedFromSimplerView === true : false,
+    modeHint: input.modeHint,
+    signal: abortController.signal,
+  });
+
+  // Prime the first event before committing HTTP 200 SSE headers so domain errors return 404/409 JSON.
+  const initialEvents: TutorClientStreamEvent[] = [];
+  try {
+    const first = await iterator.next();
+    if (!first.done) {
+      initialEvents.push(first.value);
+    }
+  } catch (error) {
+    request.signal.removeEventListener("abort", onRequestAbort);
+    if (error instanceof TutorServiceError) {
+      return failure(error.code, error.message, STATUS_BY_ERROR[error.code]);
+    }
+    throw error;
+  }
+
+  return createTutorSseResponse(initialEvents, iterator, abortController);
+}

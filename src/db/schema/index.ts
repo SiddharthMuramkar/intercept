@@ -11,3 +11,4 @@ export {
   learnerMisconceptionEvents,
   learnerMisconceptions,
 } from "./memory";
+export { tutorMessages, tutorSessions } from "./tutor";

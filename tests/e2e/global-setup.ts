@@ -2,6 +2,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
 import { startEphemeralPg18 } from "../helpers/pg18-harness";
+import { startLithosAiStub } from "./helpers/lithosai-stub";
 
 export const E2E_COOKIE_PASSWORD = "intercept_e2e_cookie_password_at_least_32_chars_ok";
 
@@ -70,6 +71,7 @@ async function stopChildProcess(child: ChildProcess): Promise<void> {
 
 export default async function globalSetup() {
   const pg = await startEphemeralPg18({ database: "intercept_e2e" });
+  const lithosStub = await startLithosAiStub();
   execFileSync("pnpm", ["curriculum:sync"], {
     cwd: process.cwd(),
     env: {
@@ -96,6 +98,9 @@ export default async function globalSetup() {
     WORKOS_COOKIE_PASSWORD: E2E_COOKIE_PASSWORD,
     WORKOS_COOKIE_MAX_AGE: "2592000",
     WORKOS_COOKIE_SAMESITE: "lax",
+    LITHOSAI_BASE_URL: lithosStub.baseUrl,
+    LITHOSAI_API_KEY: "sk-e2e-deterministic-stub",
+    LITHOSAI_MODEL: "moonshotai/Kimi-K3.1-Pro-ultra",
     NEXT_TELEMETRY_DISABLED: "1",
   };
 
@@ -114,6 +119,7 @@ export default async function globalSetup() {
     await waitForHttpHealth(`${baseUrl}/api/health`, serverProcess, 60_000);
   } catch (error) {
     await stopChildProcess(serverProcess);
+    await lithosStub.close();
     await pg.stop();
     throw new Error(
       `Failed to boot E2E Next.js dev server: ${String(error)}\nSTDERR:\n${stderrLog}`,
@@ -123,9 +129,11 @@ export default async function globalSetup() {
   process.env.PLAYWRIGHT_BASE_URL = baseUrl;
   process.env.E2E_APP_DATABASE_URL = pg.appUrl;
   process.env.E2E_ADMIN_DATABASE_URL = pg.adminUrl;
+  process.env.E2E_LITHOSAI_STUB_URL = lithosStub.debugBaseUrl;
 
   return async () => {
     await stopChildProcess(serverProcess);
+    await lithosStub.close();
     await pg.stop();
   };
 }

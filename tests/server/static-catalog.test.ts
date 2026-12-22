@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 
 import { loadFullCurriculum } from "@/curriculum/keys-loader";
 import { getStaticAssessmentCatalog } from "@/lib/assessment/static-catalog";
+import { getRuntimeMockExamCatalog } from "@/lib/mock-exam/runtime-catalog";
 
 describe("static assessment catalog (Next bundle registry) parity with the filesystem loader", () => {
   it("registers every authored Test item and answer key so no Lesson Test can be forgotten", async () => {
@@ -70,6 +71,35 @@ describe("static assessment catalog (Next bundle registry) parity with the files
       expect(catalog.getKey(item.itemId), `key ${item.itemId}`).toEqual(
         data.keyByItemId.get(item.itemId),
       );
+    }
+  });
+
+  it("cuts getRuntimeMockExamCatalog over to the real 120-item static catalog (never the E2E fixture)", () => {
+    const prevAllow = process.env.ALLOW_E2E_AUTH_SEED;
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.ALLOW_E2E_AUTH_SEED = "true";
+    Reflect.set(process.env, "NODE_ENV", "development");
+    try {
+      const staticCatalog = getStaticAssessmentCatalog();
+      const runtimeCatalog = getRuntimeMockExamCatalog();
+      expect(runtimeCatalog).toBe(staticCatalog);
+      const mockItems = runtimeCatalog.getMockItems();
+      expect(mockItems).toHaveLength(120);
+      for (const item of mockItems) {
+        expect(item.scenarioBrief).not.toContain("Test fixture brief");
+        expect(item.artifactExhibit?.content ?? "").not.toContain("[mock-fixture]");
+      }
+    } finally {
+      if (prevAllow === undefined) {
+        delete process.env.ALLOW_E2E_AUTH_SEED;
+      } else {
+        process.env.ALLOW_E2E_AUTH_SEED = prevAllow;
+      }
+      if (prevNodeEnv === undefined) {
+        Reflect.deleteProperty(process.env, "NODE_ENV");
+      } else {
+        Reflect.set(process.env, "NODE_ENV", prevNodeEnv);
+      }
     }
   });
 });

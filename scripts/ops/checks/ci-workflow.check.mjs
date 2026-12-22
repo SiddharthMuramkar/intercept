@@ -41,8 +41,13 @@ test(".github/workflows/ci.yml defines all mandatory PR CI checks and excludes l
   assert.match(ci, /pnpm build\b/, "CI must run production Next.js build");
   assert.match(
     ci,
-    /server-only|curriculum:verify:build/,
-    "CI must run post-build server-only leakage scan",
+    /run:\s*pnpm curriculum:verify:build\s*$/m,
+    "CI must run the post-build leakage scan via pnpm curriculum:verify:build",
+  );
+  assert.doesNotMatch(
+    ci,
+    /--if-present\s+curriculum:verify:build/,
+    "curriculum:verify:build must never be silently skipped with --if-present",
   );
   assert.match(ci, /pnpm test:e2e|playwright/, "CI must run Playwright E2E suite");
   assert.match(

@@ -162,42 +162,7 @@ jobs:
         run: pnpm --if-present build:worker
 
       - name: Post-build server-only answer-key leakage scan on .next/static
-        run: |
-          pnpm --if-present curriculum:verify:build
-          node -e '
-            const fs = require("node:fs");
-            const path = require("node:path");
-            const staticDir = path.resolve(".next/static");
-            if (!fs.existsSync(staticDir)) {
-              console.error("ERROR: .next/static missing after next build");
-              process.exit(1);
-            }
-            const forbidden = [
-              "distractorRationales",
-              "winningRationale",
-              "distractorMisconceptions",
-              "src/curriculum/keys",
-              "content/curriculum/keys",
-            ];
-            const walk = (dir) => {
-              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-                const full = path.join(dir, entry.name);
-                if (entry.isDirectory()) {
-                  walk(full);
-                } else if (/\.(js|mjs|cjs|json|css)$/.test(entry.name)) {
-                  const text = fs.readFileSync(full, "utf8");
-                  for (const marker of forbidden) {
-                    if (text.includes(marker)) {
-                      console.error(`LEAKAGE DETECTED: "${marker}" found in ${full}`);
-                      process.exit(1);
-                    }
-                  }
-                }
-              }
-            };
-            walk(staticDir);
-            console.log("Post-build server-only artifact scan passed (.next/static clean).");
-          '
+        run: pnpm curriculum:verify:build
 
   playwright-e2e:
     name: Playwright E2E (Real PG18 + Fake AI Stubs)

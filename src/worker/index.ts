@@ -8,7 +8,7 @@ import { recordAiCallTelemetry } from "@/db/repositories/observability";
 import { evaluateAndDispatchOpsAlerts } from "@/lib/observability/ops-monitor";
 import { createJsonAlertWebhookAdapter } from "@/lib/observability/webhook-adapter";
 import { getRuntimeTeiEmbeddingAdapter } from "@/lib/rag/runtime";
-import { startMemoryWorker } from "./runtime";
+import { DEFAULT_WORKER_HEARTBEAT_FILE, startMemoryWorker } from "./runtime";
 
 const rootLogger = createRedactedLogger({
   level: process.env.LOG_LEVEL?.trim() || "info",
@@ -60,6 +60,9 @@ async function main(): Promise<void> {
   });
   const embeddingPort = getRuntimeTeiEmbeddingAdapter();
 
+  const heartbeatFilePath =
+    process.env.WORKER_HEARTBEAT_FILE?.trim() || DEFAULT_WORKER_HEARTBEAT_FILE;
+
   const worker = await startMemoryWorker({
     databaseUrl,
     db: dbClient.db,
@@ -68,6 +71,7 @@ async function main(): Promise<void> {
     clock: new SystemClock(),
     extractionModel,
     quotaConfig,
+    heartbeatFilePath,
     logger,
     runAlertSweep: async () => {
       await evaluateAndDispatchOpsAlerts({

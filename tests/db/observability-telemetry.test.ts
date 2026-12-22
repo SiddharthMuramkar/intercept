@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ALERT_COOLDOWN_MS, type OpsAlertSnapshot } from "@/core/observability/alerts";
@@ -326,6 +329,8 @@ describe("observability schema grants, rollup math, 90-day prune & alert persist
   });
 
   it("writes worker heartbeat, schedules 00:15 UTC rollup job, and exposes pg-boss queue/DLQ status", async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "intercept-worker-hb-"));
+    const heartbeatFilePath = path.join(tempDir, "heartbeat");
     const clock = new VirtualClock(new Date("2026-12-22T00:10:00.000Z"));
     const worker = await startMemoryWorker({
       databaseUrl: pg.appUrl,
@@ -335,6 +340,7 @@ describe("observability schema grants, rollup math, 90-day prune & alert persist
       clock,
       quotaConfig: parseQuotaConfig({}),
       registerSchedules: true,
+      heartbeatFilePath,
     });
 
     try {
@@ -349,6 +355,10 @@ describe("observability schema grants, rollup math, 90-day prune & alert persist
       expect(schedules.rows[0]?.cron).toBe("15 0 * * *");
       expect(schedules.rows[0]?.timezone).toBe("UTC");
 
+      expect(fs.existsSync(heartbeatFilePath)).toBe(true);
+      expect(fs.readFileSync(heartbeatFilePath, "utf8").trim()).toBe(String(clock.now().getTime()));
+      expect(fs.readdirSync(tempDir).filter((f) => f.includes(".tmp."))).toEqual([]);
+
       await upsertServiceHeartbeat(appClient.db, "worker", clock.now(), { instance: "test" });
       const queueStatus = await getPgBossQueueStatus(appClient.db, clock.now());
       expect(queueStatus.workerHeartbeat.present).toBe(true);
@@ -356,6 +366,8 @@ describe("observability schema grants, rollup math, 90-day prune & alert persist
       expect(queueStatus.dlqCount).toBe(0);
     } finally {
       await worker.stop();
+      expect(fs.existsSync(heartbeatFilePath)).toBe(false);
+      fs.rmSync(tempDir, { recursive: true, force: true });
     }
   });
 });

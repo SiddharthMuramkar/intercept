@@ -158,8 +158,8 @@ jobs:
           NODE_ENV: production
         run: pnpm build
 
-      - name: Build shared pg-boss worker bundle (when present)
-        run: pnpm --if-present build:worker
+      - name: Build shared pg-boss worker and production ops CLI bundles
+        run: pnpm build:worker
 
       - name: Post-build server-only answer-key leakage scan on .next/static
         run: pnpm curriculum:verify:build

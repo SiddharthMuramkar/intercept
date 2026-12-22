@@ -41,6 +41,16 @@ test(".github/workflows/ci.yml defines all mandatory PR CI checks and excludes l
   assert.match(ci, /pnpm build\b/, "CI must run production Next.js build");
   assert.match(
     ci,
+    /run:\s*pnpm build:worker\s*$/m,
+    "CI must run pnpm build:worker unconditionally",
+  );
+  assert.doesNotMatch(
+    ci,
+    /--if-present\s+build:worker/,
+    "build:worker must never be silently skipped with --if-present",
+  );
+  assert.match(
+    ci,
     /run:\s*pnpm curriculum:verify:build\s*$/m,
     "CI must run the post-build leakage scan via pnpm curriculum:verify:build",
   );

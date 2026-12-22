@@ -7,6 +7,10 @@ import { engine as batchVsRealtimeCalculator } from "@/widgets/engines/batch-vs-
 import { BatchVsRealtimeCalculatorView } from "@/widgets/engines/batch-vs-realtime-calculator/view";
 import { engine as contextWindowBudgeter } from "@/widgets/engines/context-window-budgeter/engine";
 import { ContextWindowBudgeterView } from "@/widgets/engines/context-window-budgeter/view";
+import { engine as hookLifecycleSandbox } from "@/widgets/engines/hook-lifecycle-sandbox/engine";
+import { HookLifecycleSandboxView } from "@/widgets/engines/hook-lifecycle-sandbox/view";
+import { engine as orchestrationGraphLab } from "@/widgets/engines/orchestration-graph-lab/engine";
+import { OrchestrationGraphLabView } from "@/widgets/engines/orchestration-graph-lab/view";
 import { engine as promptOutputComparator } from "@/widgets/engines/prompt-output-comparator/engine";
 import { PromptOutputComparatorView } from "@/widgets/engines/prompt-output-comparator/view";
 import { engine as reliabilityEscalationRouter } from "@/widgets/engines/reliability-escalation-router/engine";
@@ -38,6 +42,8 @@ export interface WidgetModule {
 
 const MODULES: Partial<Record<WidgetEngineId, WidgetModule>> = {
   "agent-loop-stepper": { engine: agentLoopStepper, View: AgentLoopStepperView },
+  "orchestration-graph-lab": { engine: orchestrationGraphLab, View: OrchestrationGraphLabView },
+  "hook-lifecycle-sandbox": { engine: hookLifecycleSandbox, View: HookLifecycleSandboxView },
   "prompt-output-comparator": {
     engine: promptOutputComparator,
     View: PromptOutputComparatorView,

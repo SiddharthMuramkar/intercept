@@ -48,7 +48,7 @@ export function classifyMasteryBand(signals: MasterySignals): MasteryBand {
     return "solid";
   }
 
-  if (accuracyEma >= 0.5 && retrievability >= 0.6) {
+  if (accuracyEma >= 0.5 && retrievability >= 0.7) {
     return "developing";
   }
 

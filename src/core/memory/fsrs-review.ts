@@ -52,7 +52,8 @@ function getScheduler(): Promise<Scheduler> {
   return schedulerPromise;
 }
 
-const SCHEDULE_STATUS = ["new", "learning", "review", "relearning"] as const;
+/** ts-fsrs 6 schedule statuses; card state 3 (Relearning) is a `learning` schedule status. */
+const SCHEDULE_STATUS = ["new", "learning", "review", "learning"] as const;
 
 export function newConceptMemory(now: Date): ConceptMemory {
   return {

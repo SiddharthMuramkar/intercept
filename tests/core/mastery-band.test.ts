@@ -57,6 +57,13 @@ describe("Mastery Band classifier", () => {
     );
   });
 
+  it("treats R(t) below 0.70 as fragile because the FSRS-7 curve has a heavy tail", () => {
+    expect(classifyMasteryBand({ ...strong, reps: 2, retrievability: 0.66 })).toBe("fragile");
+    expect(classifyMasteryBand({ ...strong, reps: 2, retrievability: 0.72, stability: 3 })).toBe(
+      "developing",
+    );
+  });
+
   it("caps a Concept at developing while an active or regressed Misconception targets it", () => {
     expect(classifyMasteryBand({ ...strong, misconceptionBlocked: true })).toBe("developing");
     expect(classifyMasteryBand({ ...strong, misconceptionBlocked: true, accuracyEma: 0.2 })).toBe(

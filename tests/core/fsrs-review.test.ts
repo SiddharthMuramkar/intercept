@@ -118,4 +118,40 @@ describe("FSRS-7 concept review (ts-fsrs, request_retention 0.90)", () => {
     expect(late).toBeLessThan(early);
     expect(late).toBeGreaterThan(0);
   });
+
+  it("keeps reviewing a Concept after a lapse puts the card in Relearning and Learning states", async () => {
+    let memory = await afterFirstGood();
+    const lapse = await reviewConcept(memory, {
+      rating: Rating.Again,
+      now: hoursLater(24 * 10),
+      isNovelTransfer: false,
+      fastOnly: false,
+    });
+    memory = lapse.next;
+    expect(memory.lapses).toBe(1);
+    const recovered = await reviewConcept(memory, {
+      rating: Rating.Good,
+      now: hoursLater(24 * 10 + 1),
+      isNovelTransfer: false,
+      fastOnly: false,
+    });
+    expect(recovered.next.reps).toBe(3);
+
+    // A brand-new Concept answered wrong lands in Learning and must be reviewable too.
+    const learning = (
+      await reviewConcept(newConceptMemory(T0), {
+        rating: Rating.Again,
+        now: T0,
+        isNovelTransfer: false,
+        fastOnly: false,
+      })
+    ).next;
+    const again = await reviewConcept(learning, {
+      rating: Rating.Good,
+      now: hoursLater(1),
+      isNovelTransfer: false,
+      fastOnly: false,
+    });
+    expect(again.next.reps).toBe(2);
+  });
 });

@@ -7,7 +7,13 @@ import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
 import { getRuntimeMockExamCatalog } from "@/lib/mock-exam/runtime-catalog";
 import { hasActiveMockExamSession } from "@/lib/mock-exam/service";
 import {
+  createRuntimeRagRetriever,
+  getRuntimeParallelSearchAdapter,
+  getSharedParallelBreaker,
+} from "@/lib/rag/runtime";
+import {
   getRuntimeLithosAiAdapter,
+  resolveDrillDebriefTutorContext,
   resolveLessonTutorContext,
   resolveMockDebriefTutorContext,
   resolveTestDebriefTutorContext,
@@ -31,5 +37,10 @@ export async function POST(request: NextRequest) {
       resolveTestDebriefTutorContext(db, clock, learnerId, attemptId),
     resolveMockDebriefContext: (learnerId, mockSessionId) =>
       resolveMockDebriefTutorContext(db, clock, learnerId, mockSessionId),
+    resolveDrillDebriefContext: (learnerId, drillId, itemId) =>
+      resolveDrillDebriefTutorContext(db, clock, learnerId, drillId, itemId),
+    ragRetriever: createRuntimeRagRetriever(db),
+    searchPort: getRuntimeParallelSearchAdapter(),
+    searchBreaker: getSharedParallelBreaker(),
   });
 }

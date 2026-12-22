@@ -50,4 +50,26 @@ describe("static assessment catalog (Next bundle registry) parity with the files
     expect(catalog.getMisconception(code)?.conceptId).toBe("d1.loop.termination_antipatterns");
     expect(catalog.getMisconception(code)?.remediationHint.length).toBeGreaterThan(10);
   });
+
+  it("registers every authored Scenario Drill item and key with strict pool isolation", async () => {
+    const data = await loadFullCurriculum();
+    const catalog = getStaticAssessmentCatalog();
+
+    const drillItems = data.items.filter(
+      (item) => item.pool === "drill" && item.status === "verified",
+    );
+    expect(drillItems.length).toBeGreaterThanOrEqual(15);
+
+    const catalogDrillItems = catalog.getPoolItems("drill");
+    expect(catalogDrillItems.map((i) => i.itemId).sort()).toEqual(
+      drillItems.map((i) => i.itemId).sort(),
+    );
+    expect(catalog.getDrillCandidates().every((c) => c.pool === "drill")).toBe(true);
+    for (const item of drillItems) {
+      expect(catalog.getPublicItem(item.itemId), `public ${item.itemId}`).toEqual(item);
+      expect(catalog.getKey(item.itemId), `key ${item.itemId}`).toEqual(
+        data.keyByItemId.get(item.itemId),
+      );
+    }
+  });
 });

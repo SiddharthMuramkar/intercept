@@ -8,6 +8,7 @@ import { getRuntimeMockExamCatalog } from "@/lib/mock-exam/runtime-catalog";
 import { hasActiveMockExamSession } from "@/lib/mock-exam/service";
 import {
   getRuntimeLithosAiAdapter,
+  resolveDrillDebriefTutorContext,
   resolveLessonTutorContext,
   resolveMockDebriefTutorContext,
   resolveTestDebriefTutorContext,
@@ -31,5 +32,7 @@ export async function GET(request: NextRequest) {
       resolveTestDebriefTutorContext(db, clock, learnerId, attemptId),
     resolveMockDebriefContext: (learnerId, mockSessionId) =>
       resolveMockDebriefTutorContext(db, clock, learnerId, mockSessionId),
+    resolveDrillDebriefContext: (learnerId, drillId, itemId) =>
+      resolveDrillDebriefTutorContext(db, clock, learnerId, drillId, itemId),
   });
 }

@@ -1,0 +1,25 @@
+## Why Giving Every Agent 18 Tools Fails
+
+Selection accuracy drops sharply when a single agent holds too many tools—and subagents handed tools outside their role routinely misuse them (for example, a **synthesis agent** redoing web searches instead of synthesizing retrieved notes).
+
+### 1. Scope Subagents to 4–5 Role-Relevant Tools
+
+Inspect the <WidgetRef kind="node" id="node_descriptions">Role Scope</WidgetRef> stage and <WidgetRef kind="lines" fileId="tools.json" startLine={1} endLine={10}>tools.json</WidgetRef>. Replace generic unconstrained tools (`fetch_url`) with validated domain-scoped alternatives (`load_document` restricted to approved document URLs).
+
+### 2. Grant Narrow Fast-Path Tools
+
+When a subagent frequently needs one lightweight cross-role check (such as `verify_fact` inside a synthesis agent), provide that **single scoped tool** while routing complex multi-step investigations back through the coordinator.
+
+### 3. Exam Truth: `tool_choice` Modes
+
+On CCAR-F v1.2, know all three `tool_choice` configurations (<WidgetRef kind="node" id="node_matrix">tool_choice Matrix</WidgetRef>):
+
+- **`"auto"`:** Model chooses whether to call 0 or more tools (default when tools are supplied).
+- **`"any"`:** Guarantees the model calls **at least one** tool instead of returning conversational text.
+- **Forced named tool (`{"type": "tool", "name": "extract_metadata"}`):** Guarantees a specific first-step tool runs before subsequent follow-up turns.
+
+Check the **Runtime Note** carefully before shipping forced `tool_choice` to live Claude 5.5 models or manual extended thinking—newer API surfaces reject forced modes with HTTP 400.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, test model/thinking combinations in the matrix (<WidgetRef kind="step" stepIndex={3}>Step 4</WidgetRef>), and repair the toolset to match <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>.

@@ -2,7 +2,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import type { AuthPort } from "@/core/ports/auth";
 import { type Clock, SystemClock } from "@/core/ports/clock";
+import type { SearchPort } from "@/core/ports/search";
 import type { TutorModelPort } from "@/core/ports/tutor-model";
+import type { CircuitBreaker } from "@/core/rag/circuit-breaker";
+import type { RagRetrieverPort } from "@/core/rag/types";
 import {
   createTutorSessionService,
   TutorServiceError,
@@ -33,6 +36,10 @@ export type TestDebriefTutorContext =
   | { readonly status: "in_progress" }
   | { readonly status: "submitted"; readonly contextPrefix: string };
 
+export type DrillDebriefTutorContext =
+  | { readonly status: "unanswered" }
+  | { readonly status: "submitted"; readonly contextPrefix: string };
+
 export interface TutorHandlerDeps {
   readonly auth: AuthPort;
   readonly db: AppDb;
@@ -49,6 +56,14 @@ export interface TutorHandlerDeps {
     learnerId: string,
     mockSessionId: string,
   ) => Promise<TestDebriefTutorContext | null>;
+  readonly resolveDrillDebriefContext?: (
+    learnerId: string,
+    drillId: string,
+    itemId: string,
+  ) => Promise<DrillDebriefTutorContext | null>;
+  readonly ragRetriever?: RagRetrieverPort;
+  readonly searchPort?: SearchPort | null;
+  readonly searchBreaker?: CircuitBreaker;
   readonly maxCompletionTokens?: number;
 }
 
@@ -58,9 +73,11 @@ const UuidSchema = z.string().uuid();
 const PostMessageBodySchema = z
   .object({
     sessionId: z.string().uuid().optional(),
-    scopeType: z.enum(["lesson", "test_debrief", "mock_debrief"]),
+    scopeType: z.enum(["lesson", "test_debrief", "drill_debrief", "mock_debrief"]),
     lessonId: z.string().min(1).max(64).optional(),
     attemptId: z.string().uuid().optional(),
+    drillId: z.string().uuid().optional(),
+    itemId: z.string().min(1).max(64).optional(),
     mockSessionId: z.string().uuid().optional(),
     message: z.string().trim().min(1).max(4_000),
     widgetSnapshot: z.unknown().optional(),
@@ -116,6 +133,9 @@ function buildService(deps: TutorHandlerDeps) {
     hasActiveTestAttempt: deps.hasActiveTestAttempt,
     loadMemorySnapshot: (learnerId, now) =>
       loadFrozenLearnerMemorySnapshot(deps.db, learnerId, now),
+    ragRetriever: deps.ragRetriever,
+    searchPort: deps.searchPort,
+    searchBreaker: deps.searchBreaker,
     maxCompletionTokens: deps.maxCompletionTokens,
   });
 }
@@ -136,6 +156,12 @@ function parseScopeFromQuery(url: URL): TutorSessionScope | null {
     if (!mockSessionId || !UuidSchema.safeParse(mockSessionId).success) return null;
     return { scopeType: "mock_debrief", mockSessionId };
   }
+  if (scopeType === "drill_debrief") {
+    const drillId = url.searchParams.get("drillId");
+    const itemId = url.searchParams.get("itemId");
+    if (!drillId || !UuidSchema.safeParse(drillId).success || !itemId) return null;
+    return { scopeType: "drill_debrief", drillId, drillItemId: itemId };
+  }
   return null;
 }
 
@@ -151,7 +177,7 @@ export async function handleTutorSessionGet(
   if (!scope) {
     return failure(
       "invalid_scope",
-      "Expected scopeType=lesson&lessonId=..., test_debrief&attemptId=<uuid>, or mock_debrief&mockSessionId=<uuid>.",
+      "Expected scopeType=lesson&lessonId=..., test_debrief&attemptId=<uuid>, drill_debrief&drillId=<uuid>&itemId=..., or mock_debrief&mockSessionId=<uuid>.",
       400,
     );
   }
@@ -161,6 +187,23 @@ export async function handleTutorSessionGet(
   }
   if (deps.hasActiveMockExam && (await deps.hasActiveMockExam(auth.learnerId))) {
     return json({ locked: true, reason: "active_mock_exam", session: null, messages: [] }, 200);
+  }
+
+  if (scope.scopeType === "drill_debrief" && deps.resolveDrillDebriefContext) {
+    const drillCtx = await deps.resolveDrillDebriefContext(
+      auth.learnerId,
+      scope.drillId ?? "",
+      scope.drillItemId ?? "",
+    );
+    if (!drillCtx) {
+      return failure("drill_item_not_found", "Scenario Drill item not found.", 404);
+    }
+    if (drillCtx.status !== "submitted") {
+      return json(
+        { locked: true, reason: "unanswered_drill_item", session: null, messages: [] },
+        200,
+      );
+    }
   }
 
   const service = buildService(deps);
@@ -288,7 +331,7 @@ export async function handleTutorMessagePost(
     scope = { scopeType: "test_debrief", attemptId: input.attemptId };
     contextPrefix = debriefCtx.contextPrefix;
     validTargets = null;
-  } else {
+  } else if (input.scopeType === "mock_debrief") {
     if (!input.mockSessionId) {
       return failure(
         "invalid_scope",
@@ -312,6 +355,39 @@ export async function handleTutorMessagePost(
     }
     scope = { scopeType: "mock_debrief", mockSessionId: input.mockSessionId };
     contextPrefix = debriefCtx.contextPrefix;
+    validTargets = null;
+  } else {
+    if (!input.drillId || !input.itemId) {
+      return failure(
+        "invalid_scope",
+        "drillId and itemId are required for Scenario Drill debrief Tutor requests.",
+        400,
+      );
+    }
+    if (!deps.resolveDrillDebriefContext) {
+      return failure(
+        "drill_debrief_unavailable",
+        "Scenario Drill debrief Tutor is unavailable.",
+        503,
+      );
+    }
+    const drillCtx = await deps.resolveDrillDebriefContext(
+      auth.learnerId,
+      input.drillId,
+      input.itemId,
+    );
+    if (!drillCtx) {
+      return failure("drill_item_not_found", "Scenario Drill item not found.", 404);
+    }
+    if (drillCtx.status !== "submitted") {
+      return failure(
+        "tutor_locked_unanswered_item",
+        "Submit this Scenario Drill item to unlock Tutor debrief coaching.",
+        409,
+      );
+    }
+    scope = { scopeType: "drill_debrief", drillId: input.drillId, drillItemId: input.itemId };
+    contextPrefix = drillCtx.contextPrefix;
     validTargets = null;
   }
 

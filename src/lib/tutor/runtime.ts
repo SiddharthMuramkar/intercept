@@ -13,6 +13,8 @@ import { getTestAttempt } from "@/lib/assessment/test-service";
 import { getRuntimeMockExamCatalog } from "@/lib/mock-exam/runtime-catalog";
 import { getMockExamSession } from "@/lib/mock-exam/service";
 
+export { resolveDrillDebriefTutorContext } from "@/lib/drills/drill-debrief-context";
+
 /**
  * Runtime-only LithosAI adapter factory (reads env dynamically on every call so
  * zero URLs or keys are ever baked into Docker images at build time).

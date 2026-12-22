@@ -253,6 +253,15 @@ export function RoadmapView({ overview }: RoadmapViewProps) {
             Capped at three high-leverage cards ranking regressed Misconceptions, decaying Concepts,
             and unpracticed Exam Scenarios—including Scenarios 4 and 6.
           </p>
+          <div className="pt-1">
+            <Link
+              href="/drills"
+              className="inline-flex items-center gap-1.5 min-h-[36px] rounded-[var(--radius-md)] border border-[var(--border-interactive)] bg-[var(--bg-canvas)] px-3.5 text-xs font-medium text-[var(--accent-sand)] hover:border-[var(--accent-sand)] hover:bg-[var(--bg-elevated)] transition-colors"
+            >
+              <span>Launch Scenario Drills</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </section>
     </div>

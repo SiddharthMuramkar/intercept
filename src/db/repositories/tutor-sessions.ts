@@ -37,6 +37,8 @@ function mapSessionRow(row: typeof tutorSessions.$inferSelect): TutorSessionReco
     scopeType: row.scopeType as TutorScopeType,
     lessonId: row.lessonId,
     attemptId: row.attemptId,
+    drillId: row.drillId,
+    drillItemId: row.drillItemId,
     mockSessionId: row.mockSessionId,
     status: row.status as TutorSessionStatus,
     supersededBySessionId: row.supersededBySessionId,
@@ -87,9 +89,18 @@ function scopeWhere(learnerId: string, scope: TutorSessionScope) {
         ? scope.attemptId
           ? eq(tutorSessions.attemptId, scope.attemptId)
           : isNull(tutorSessions.attemptId)
-        : scope.mockSessionId
-          ? eq(tutorSessions.mockSessionId, scope.mockSessionId)
-          : isNull(tutorSessions.mockSessionId);
+        : scope.scopeType === "drill_debrief"
+          ? and(
+              scope.drillId
+                ? eq(tutorSessions.drillId, scope.drillId)
+                : isNull(tutorSessions.drillId),
+              scope.drillItemId
+                ? eq(tutorSessions.drillItemId, scope.drillItemId)
+                : isNull(tutorSessions.drillItemId),
+            )
+          : scope.mockSessionId
+            ? eq(tutorSessions.mockSessionId, scope.mockSessionId)
+            : isNull(tutorSessions.mockSessionId);
 
   return and(
     eq(tutorSessions.learnerId, learnerId),
@@ -138,6 +149,8 @@ export function createPostgresTutorRepository(db: AppDb): TutorSessionRepository
             scopeType: input.scope.scopeType,
             lessonId: input.scope.lessonId ?? null,
             attemptId: input.scope.attemptId ?? null,
+            drillId: input.scope.drillId ?? null,
+            drillItemId: input.scope.drillItemId ?? null,
             mockSessionId: input.scope.mockSessionId ?? null,
             frozenMemorySnapshot: input.frozenMemorySnapshot,
             rolloverSummary: input.rolloverSummary ?? null,
@@ -335,6 +348,8 @@ export function createPostgresTutorRepository(db: AppDb): TutorSessionRepository
             scopeType: oldRow.scopeType,
             lessonId: oldRow.lessonId,
             attemptId: oldRow.attemptId,
+            drillId: oldRow.drillId,
+            drillItemId: oldRow.drillItemId,
             mockSessionId: oldRow.mockSessionId,
             frozenMemorySnapshot: input.newFrozenMemorySnapshot,
             rolloverSummary: input.rolloverSummary,

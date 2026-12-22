@@ -380,7 +380,7 @@ function Debrief(props: {
         ))}
       </div>
 
-      <TutorTestSlot locked={false} />
+      <TutorTestSlot locked={false} attemptId={result.attemptId} />
     </div>
   );
 }

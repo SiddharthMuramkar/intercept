@@ -162,7 +162,8 @@ export const widgetConfig: WidgetConfig = {
           nodeId: "node_model_request",
           title: "Turn 1 — Request a Long Tool Payload",
           stopReason: null,
-          summary: "The agent asks Claude to file a detailed carrier claim with a large JSON input.",
+          summary:
+            "The agent asks Claude to file a detailed carrier claim with a large JSON input.",
         },
         {
           stepIndex: 1,
@@ -185,7 +186,8 @@ export const widgetConfig: WidgetConfig = {
           nodeId: "node_model_request",
           title: "Retry With A Higher Token Budget",
           stopReason: null,
-          summary: "The host re-sends the conversation without the partial turn and a larger max_tokens.",
+          summary:
+            "The host re-sends the conversation without the partial turn and a larger max_tokens.",
         },
         {
           stepIndex: 4,
@@ -201,7 +203,8 @@ export const widgetConfig: WidgetConfig = {
           nodeId: "node_model_request",
           title: "Turn 1 — Request With A Server-Side Search Tool",
           stopReason: null,
-          summary: "The agent asks Claude to research a carrier policy using a server-run web search tool.",
+          summary:
+            "The agent asks Claude to research a carrier policy using a server-run web search tool.",
         },
         {
           stepIndex: 1,

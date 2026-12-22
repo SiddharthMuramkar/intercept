@@ -37,7 +37,10 @@ export interface TutorEscalation {
   readonly atMs: number;
 }
 
-export interface LessonStoreState<TState extends WidgetStateBase, TAction extends { readonly type: string }> {
+export interface LessonStoreState<
+  TState extends WidgetStateBase,
+  TAction extends { readonly type: string },
+> {
   readonly lessonId: string;
   readonly runtime: WidgetRuntime<TState>;
   readonly goal: GoalEvaluationResult;
@@ -83,9 +86,7 @@ export function createLessonStore<
   TConfig,
   TState extends WidgetStateBase,
   TAction extends { readonly type: string },
->(
-  options: CreateLessonStoreOptions<TConfig, TState, TAction>,
-): LessonStore<TState, TAction> {
+>(options: CreateLessonStoreOptions<TConfig, TState, TAction>): LessonStore<TState, TAction> {
   const { engine, goalSpec, lessonId, mode } = options;
   const config = engine.configSchema.parse(options.engineConfig);
   const clock = options.now ?? (() => (typeof performance !== "undefined" ? performance.now() : 0));
@@ -180,7 +181,10 @@ export function createLessonStore<
         set({
           tutorOpen: true,
           activePane: "tutor",
-          escalation: { snapshot: buildTutorSnapshot(engine, config, state.runtime), atMs: nowMs() },
+          escalation: {
+            snapshot: buildTutorSnapshot(engine, config, state.runtime),
+            atMs: nowMs(),
+          },
         });
       },
 
@@ -196,7 +200,12 @@ export function createLessonStore<
 
       toggleTutor() {
         const open = !get().tutorOpen;
-        set({ tutorOpen: open, ...(open ? {} : { activePane: get().activePane === "tutor" ? "lesson" : get().activePane }) });
+        set({
+          tutorOpen: open,
+          ...(open
+            ? {}
+            : { activePane: get().activePane === "tutor" ? "lesson" : get().activePane }),
+        });
       },
       setTutorOpen(open) {
         set({ tutorOpen: open });

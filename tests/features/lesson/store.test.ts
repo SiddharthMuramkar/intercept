@@ -76,11 +76,19 @@ describe("lesson workspace store", () => {
     const store = makeStore();
     store.getState().setActivePane("lesson");
     store.getState().activateRef({ kind: "node", id: "node_tool_executor" });
-    expect(store.getState().runtime.widget.focusTarget).toEqual({ kind: "node", id: "node_tool_executor" });
+    expect(store.getState().runtime.widget.focusTarget).toEqual({
+      kind: "node",
+      id: "node_tool_executor",
+    });
     expect(store.getState().activePane).toBe("widget");
 
-    store.getState().activateRef({ kind: "lines", fileId: "agent-loop.ts", startLine: 5, endLine: 8 });
-    expect(store.getState().runtime.widget.focusTarget).toEqual({ kind: "lines", id: "agent-loop.ts:5-8" });
+    store
+      .getState()
+      .activateRef({ kind: "lines", fileId: "agent-loop.ts", startLine: 5, endLine: 8 });
+    expect(store.getState().runtime.widget.focusTarget).toEqual({
+      kind: "lines",
+      id: "agent-loop.ts:5-8",
+    });
 
     store.getState().activateRef({ kind: "step", stepIndex: 1 });
     expect(store.getState().runtime.widget.stepIndex).toBe(1);

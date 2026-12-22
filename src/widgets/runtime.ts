@@ -102,7 +102,9 @@ export function runTutorCommand<TConfig, TState, TAction extends { readonly type
   };
 }
 
-export function undoLastTutorCommand<TState>(runtime: WidgetRuntime<TState>): WidgetRuntime<TState> {
+export function undoLastTutorCommand<TState>(
+  runtime: WidgetRuntime<TState>,
+): WidgetRuntime<TState> {
   const entry = runtime.undoStack[runtime.undoStack.length - 1];
   if (!entry) {
     return runtime;

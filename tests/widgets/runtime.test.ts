@@ -33,10 +33,15 @@ describe("widget runtime — Tutor command undo stack and attributed toast", () 
   });
 
   it("1-click Undo restores the exact previous state and clears the toast", () => {
-    const start = dispatchWidgetAction(engine, config, createWidgetRuntime(engine, config, "lesson"), {
-      type: "setStep",
-      stepIndex: 2,
-    });
+    const start = dispatchWidgetAction(
+      engine,
+      config,
+      createWidgetRuntime(engine, config, "lesson"),
+      {
+        type: "setStep",
+        stepIndex: 2,
+      },
+    );
     const afterTutor = runTutorCommand(
       engine,
       config,

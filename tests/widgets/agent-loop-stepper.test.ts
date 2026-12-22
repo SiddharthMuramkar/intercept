@@ -17,7 +17,11 @@ function load(presetId: string) {
 
 describe("agent-loop-stepper engine contract (Lesson 1.1)", () => {
   it("passes the curriculum:verify deterministic dry-run (Reset -> Broken fails Break/Fix -> Reference Fix passes, <=400 tokens)", () => {
-    const result = runWidgetContractDryRun(engine, widgetConfig.engineConfig, widgetConfig.goalSpec);
+    const result = runWidgetContractDryRun(
+      engine,
+      widgetConfig.engineConfig,
+      widgetConfig.goalSpec,
+    );
     expect(result.errors).toEqual([]);
     expect(result.passed).toBe(true);
     for (const tokens of Object.values(result.snapshotTokens)) {
@@ -79,7 +83,11 @@ describe("agent-loop-stepper reducer", () => {
   it("is pure: the input state is never mutated", () => {
     const state = load("reset");
     const frozen = JSON.stringify(state);
-    engine.reduce(state, { type: "setSetting", field: "terminationMode", value: "text_presence" }, config);
+    engine.reduce(
+      state,
+      { type: "setSetting", field: "terminationMode", value: "text_presence" },
+      config,
+    );
     expect(JSON.stringify(state)).toBe(frozen);
   });
 });
@@ -242,7 +250,10 @@ describe("agent-loop-stepper Tutor commands (allowlisted, validated, non-destruc
 
     r = engine.applyTutorCommand(
       r.nextState,
-      { type: "applyConfigPatch", patch: { terminationMode: "stop_reason", guardMaxTokensToolUse: true } },
+      {
+        type: "applyConfigPatch",
+        patch: { terminationMode: "stop_reason", guardMaxTokensToolUse: true },
+      },
       config,
     );
     expect(r.applied).toBe(true);
@@ -284,7 +295,11 @@ describe("agent-loop-stepper serializeForTutor / describeForA11y", () => {
       let state = load("broken");
       state = engine.reduce(state, { type: "setTrace", trace }, config);
       state = engine.reduce(state, { type: "setStep", stepIndex: 4 }, config);
-      state = engine.reduce(state, { type: "highlight", nodeId: "node_tool_result_bundle" }, config);
+      state = engine.reduce(
+        state,
+        { type: "highlight", nodeId: "node_tool_result_bundle" },
+        config,
+      );
       for (let i = 0; i < 8; i += 1) {
         state = engine.reduce(
           state,

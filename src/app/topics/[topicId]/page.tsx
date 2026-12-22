@@ -6,6 +6,7 @@ import { computeRoadmapOverview, getRoadmapTopicById } from "@/core/roadmap/topi
 import { getDb } from "@/db/client";
 import { getSyncedTopicLessonCatalog } from "@/db/repositories/curriculum-catalog";
 import { getLearnerLessonProgress } from "@/db/repositories/learner-progress";
+import { hasRegisteredLesson } from "@/features/lesson/server/lesson-registry";
 import { resolveVerifiedLearner } from "@/lib/auth/resolve-learner";
 import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
 
@@ -118,6 +119,15 @@ export default async function TopicDetailPage({ params }: TopicPageProps) {
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
+                  {hasRegisteredLesson(lesson.lessonId) ? (
+                    <Link
+                      href={`/learn/${lesson.lessonId}`}
+                      data-testid={`open-lesson-${lesson.lessonId}`}
+                      className="inline-flex min-h-[36px] items-center rounded-[var(--radius-md)] border border-[var(--accent-sand)] bg-[var(--accent-sand)] px-3 text-xs font-medium text-[var(--ink-on-sand)] hover:bg-[var(--accent-sand-hover)]"
+                    >
+                      Open Lesson
+                    </Link>
+                  ) : null}
                   <span className="inline-flex items-center gap-1.5 font-metrics text-xs text-[var(--ink-secondary)]">
                     {status === "completed" ? (
                       <CheckCircle2

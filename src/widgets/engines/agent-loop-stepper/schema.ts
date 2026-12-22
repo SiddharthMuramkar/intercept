@@ -17,7 +17,10 @@ export const TRACE_LABELS: Readonly<Record<TraceId, string>> = {
 };
 
 export const TERMINATION_MODES = ["stop_reason", "text_presence"] as const;
-export const TOOL_RESULT_BUNDLING_MODES = ["single_user_turn_first", "split_with_prefix_text"] as const;
+export const TOOL_RESULT_BUNDLING_MODES = [
+  "single_user_turn_first",
+  "split_with_prefix_text",
+] as const;
 export const PAUSE_TURN_HANDLING_MODES = ["resume_unchanged", "treat_as_end_turn"] as const;
 
 export const LoopSettingsSchema = z
@@ -57,7 +60,9 @@ export const LoopFileSchema = z
   })
   .strict();
 
-export const LoopNodeSchema = z.object({ id: z.string().min(1), label: z.string().min(1) }).strict();
+export const LoopNodeSchema = z
+  .object({ id: z.string().min(1), label: z.string().min(1) })
+  .strict();
 
 export const AgentLoopStepperConfigSchema = z
   .object({
@@ -190,11 +195,7 @@ export type AgentLoopAction = (
 ) & { readonly atMs?: number };
 
 export type ConsequenceStatus =
-  | "running"
-  | "completed"
-  | "premature_exit"
-  | "api_error"
-  | "executed_truncated_tool";
+  "running" | "completed" | "premature_exit" | "api_error" | "executed_truncated_tool";
 
 export interface LoopConsequence {
   readonly status: ConsequenceStatus;

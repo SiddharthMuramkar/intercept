@@ -36,12 +36,18 @@ describe("lesson workspace keyboard map", () => {
       expect(resolveShortcut(key({ key: "[", target: { tag } }))).toBeNull();
       expect(resolveShortcut(key({ key: "?", shiftKey: true, target: { tag } }))).toBeNull();
     }
-    expect(resolveShortcut(key({ key: "r", target: { tag: "div", isContentEditable: true } }))).toBeNull();
+    expect(
+      resolveShortcut(key({ key: "r", target: { tag: "div", isContentEditable: true } })),
+    ).toBeNull();
   });
 
   it("global chords still work while typing, and Escape always dismisses", () => {
-    expect(resolveShortcut(key({ key: "k", metaKey: true, target: { tag: "input" } }))).toBe("openPalette");
-    expect(resolveShortcut(key({ key: "\\", ctrlKey: true, target: { tag: "textarea" } }))).toBe("toggleTutor");
+    expect(resolveShortcut(key({ key: "k", metaKey: true, target: { tag: "input" } }))).toBe(
+      "openPalette",
+    );
+    expect(resolveShortcut(key({ key: "\\", ctrlKey: true, target: { tag: "textarea" } }))).toBe(
+      "toggleTutor",
+    );
     expect(resolveShortcut(key({ key: "Escape", target: { tag: "input" } }))).toBe("dismiss");
   });
 
@@ -59,8 +65,12 @@ describe("lesson workspace keyboard map", () => {
   });
 
   it("allows Space on the step scrubber (a range input) so Space scrubs/plays", () => {
-    expect(resolveShortcut(key({ key: " ", target: { tag: "input", type: "range" } }))).toBe("togglePlay");
-    expect(resolveShortcut(key({ key: "]", target: { tag: "input", type: "range" } }))).toBe("nextStep");
+    expect(resolveShortcut(key({ key: " ", target: { tag: "input", type: "range" } }))).toBe(
+      "togglePlay",
+    );
+    expect(resolveShortcut(key({ key: "]", target: { tag: "input", type: "range" } }))).toBe(
+      "nextStep",
+    );
   });
 
   it("ignores unrelated keys and modified bare keys (browser shortcuts stay intact)", () => {

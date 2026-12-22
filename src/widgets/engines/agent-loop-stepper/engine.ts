@@ -139,10 +139,14 @@ function consequence(
   };
 }
 
-function describeConsequence(state: AgentLoopState, config: AgentLoopStepperConfig): LoopConsequence {
+function describeConsequence(
+  state: AgentLoopState,
+  config: AgentLoopStepperConfig,
+): LoopConsequence {
   const { trace, stepIndex, settings } = state;
   const last = lastStepIndex(config);
-  const requested = trace === "parallel_tools" ? PARALLEL_TOOL_COUNT : trace === "max_tokens" ? 1 : 0;
+  const requested =
+    trace === "parallel_tools" ? PARALLEL_TOOL_COUNT : trace === "max_tokens" ? 1 : 0;
 
   if (stepIndex >= ROUTER_STEP_INDEX && settings.terminationMode === "text_presence") {
     return consequence(
@@ -374,7 +378,12 @@ function reduce(
         ...state,
         settings: candidate.data,
         activePreset: null,
-        recentActions: recordAction(state, "setSetting", atMs, `${action.field}=${String(action.value)}`),
+        recentActions: recordAction(
+          state,
+          "setSetting",
+          atMs,
+          `${action.field}=${String(action.value)}`,
+        ),
       };
     }
     case "highlight":
@@ -408,10 +417,7 @@ function reduce(
 // Tutor commands
 // ---------------------------------------------------------------------------
 
-function reject(
-  state: AgentLoopState,
-  reason: string,
-): TutorCommandResult<AgentLoopState> {
+function reject(state: AgentLoopState, reason: string): TutorCommandResult<AgentLoopState> {
   return { nextState: state, label: "Rejected Tutor command", applied: false, reason };
 }
 
@@ -556,7 +562,11 @@ function diffFromInitial(
     diff.push({ field: "trace", from: initial.trace, to: state.trace });
   }
   if (state.stepIndex !== initial.stepIndex) {
-    diff.push({ field: "step", from: String(initial.stepIndex + 1), to: String(state.stepIndex + 1) });
+    diff.push({
+      field: "step",
+      from: String(initial.stepIndex + 1),
+      to: String(state.stepIndex + 1),
+    });
   }
   return diff;
 }
@@ -589,10 +599,11 @@ function serializeForTutor(
     totalSteps: config.steps.length,
     activePreset: state.activePreset,
     simplerViewActive: state.simplerViewActive,
-    summary: `${TRACE_LABELS[state.trace]} · step ${state.stepIndex + 1}: ${step.title} (${getNodeLabel(config, step.nodeId)}) — ${outcome.headline}`.slice(
-      0,
-      200,
-    ),
+    summary:
+      `${TRACE_LABELS[state.trace]} · step ${state.stepIndex + 1}: ${step.title} (${getNodeLabel(config, step.nodeId)}) — ${outcome.headline}`.slice(
+        0,
+        200,
+      ),
     metrics: {
       trace: state.trace,
       stopReason: step.stopReason ?? "none",
@@ -663,7 +674,9 @@ function describeForA11y(state: AgentLoopState, config: AgentLoopStepperConfig):
   const outcome = describeConsequence(state, config);
   const broken = brokenInvariants(state).length;
   const repairs =
-    broken === 0 ? "All loop invariants are healthy." : `${broken} of ${INVARIANT_RULES.length} loop invariants are broken.`;
+    broken === 0
+      ? "All loop invariants are healthy."
+      : `${broken} of ${INVARIANT_RULES.length} loop invariants are broken.`;
   return [
     `Agent Loop Stepper, ${TRACE_LABELS[state.trace]} trace.`,
     `Step ${state.stepIndex + 1} of ${config.steps.length}: ${step.title}.`,
@@ -700,4 +713,3 @@ export const engine: AgentLoopStepperEngine = {
   listValidTargets,
   describeConsequence,
 };
-

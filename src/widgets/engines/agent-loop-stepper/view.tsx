@@ -38,7 +38,9 @@ const STATUS_LABELS: Record<string, string> = {
   executed_truncated_tool: "Unsafe execution",
 };
 
-function parseFocusedLines(id: string | undefined): { fileId: string; start: number; end: number } | null {
+function parseFocusedLines(
+  id: string | undefined,
+): { fileId: string; start: number; end: number } | null {
   if (!id) {
     return null;
   }
@@ -50,7 +52,10 @@ function parseFocusedLines(id: string | undefined): { fileId: string; start: num
 }
 
 function useReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
+  );
 }
 
 export function AgentLoopStepperView(props: WidgetViewProps) {
@@ -87,10 +92,9 @@ export function AgentLoopStepperView(props: WidgetViewProps) {
     state.focusTarget?.kind === "lines" ? parseFocusedLines(state.focusTarget.id) : null;
 
   const playback = (
-    <div
-      role="group"
+    <fieldset
       aria-label="Playback"
-      className="flex flex-wrap items-center gap-2"
+      className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0"
       data-testid="playback-controls"
     >
       <button
@@ -104,23 +108,21 @@ export function AgentLoopStepperView(props: WidgetViewProps) {
         <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Prev
       </button>
-      {!props.simplerViewSummary || !state.simplerViewActive ? (
-        <button
-          type="button"
-          className={BUTTON_PRIMARY}
-          data-testid="play-pause"
-          aria-pressed={state.playing}
-          aria-keyshortcuts="Space"
-          onClick={() => dispatch({ type: state.playing ? "pause" : "play" })}
-        >
-          {state.playing ? (
-            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-          {state.playing ? "Pause" : "Play"}
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className={BUTTON_PRIMARY}
+        data-testid="play-pause"
+        aria-pressed={state.playing}
+        aria-keyshortcuts="Space"
+        onClick={() => dispatch({ type: state.playing ? "pause" : "play" })}
+      >
+        {state.playing ? (
+          <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+        ) : (
+          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
+        {state.playing ? "Pause" : "Play"}
+      </button>
       <button
         type="button"
         className={BUTTON_QUIET}
@@ -151,7 +153,7 @@ export function AgentLoopStepperView(props: WidgetViewProps) {
           {state.stepIndex + 1} / {config.steps.length}
         </span>
       </label>
-    </div>
+    </fieldset>
   );
 
   if (state.simplerViewActive) {
@@ -254,7 +256,6 @@ export function AgentLoopStepperView(props: WidgetViewProps) {
                 data-broken={isBroken}
                 aria-current={isActive ? "step" : undefined}
                 aria-pressed={isFocused}
-                disabled={false}
                 onClick={() => dispatch({ type: "highlight", nodeId })}
                 className={`flex min-h-[56px] w-full flex-col items-start justify-between gap-1 rounded-[var(--radius-md)] border p-2.5 text-left text-xs transition-colors ${
                   isFocused
@@ -389,7 +390,9 @@ function CodePanel({
               data-testid={`code-line-${lineNumber}`}
               data-focused={focused}
               className={`flex whitespace-pre px-3 ${
-                focused ? "bg-[var(--accent-sand)]/15 text-[var(--ink-primary)]" : "text-[var(--ink-secondary)]"
+                focused
+                  ? "bg-[var(--accent-sand)]/15 text-[var(--ink-primary)]"
+                  : "text-[var(--ink-secondary)]"
               }`}
             >
               <span className="mr-3 w-5 shrink-0 select-none text-right text-[var(--ink-muted)]">

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { type FullCurriculumDataset, loadFullCurriculum } from "@/curriculum/keys-loader";
-import { CONCEPT_IDS, MISCONCEPTION_IDS } from "@/curriculum/registries";
+import { CONCEPT_IDS, EXAM_SCENARIOS, MISCONCEPTION_IDS } from "@/curriculum/registries";
 import { createDbClient, type DbClient } from "@/db/client";
 import { assessmentItems, concepts, lessons, misconceptions, topics } from "@/db/schema/curriculum";
 import { syncCurriculumToDatabase } from "@/db/sync/curriculum-sync";
@@ -30,7 +30,7 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     await pg18?.stop();
   });
 
-  it("idempotently upserts all authored Topics, Lessons, Concepts, Misconceptions, and Assessment Items with read-only intercept_app access", async () => {
+  it("idempotently upserts all authored Topics, Lessons, Concepts, Misconceptions, and Assessment Items (including S4-S6 drills) with read-only intercept_app access", async () => {
     const expectedTopics = baseDataset.topics.length;
     const expectedLessons = baseDataset.lessons.length;
     const expectedItems = baseDataset.items.length;
@@ -43,7 +43,7 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     expect(first.concepts.upserted).toBe(CONCEPT_IDS.length);
     expect(first.misconceptions.upserted).toBe(MISCONCEPTION_IDS.length);
     expect(first.assessmentItems.upserted).toBe(expectedItems);
-    expect(expectedItems).toBeGreaterThanOrEqual(4);
+    expect(expectedItems).toBeGreaterThanOrEqual(49);
     expect(first.assessmentItems.retired).toBe(0);
 
     // Second run is strictly idempotent with 0 new changes and 0 retirements
@@ -69,6 +69,15 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     expect(appConcepts).toHaveLength(CONCEPT_IDS.length);
     expect(appMis).toHaveLength(MISCONCEPTION_IDS.length);
     expect(appItems).toHaveLength(expectedItems);
+
+    // Confirm all 45 S4-S6 drill items (15 each) synced cleanly by canonical scenario slug
+    const targetSlugs = [EXAM_SCENARIOS.S4.slug, EXAM_SCENARIOS.S5.slug, EXAM_SCENARIOS.S6.slug];
+    for (const slug of targetSlugs) {
+      const scenarioDrills = appItems.filter(
+        (item) => item.pool === "drill" && item.examScenario === slug,
+      );
+      expect(scenarioDrills).toHaveLength(15);
+    }
 
     // Confirm zero answer-key columns exist in Postgres assessment_items schema
     const colResult = await adminClient.pool.query<{ column_name: string }>(

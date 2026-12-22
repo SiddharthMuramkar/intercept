@@ -2,8 +2,9 @@ import "server-only";
 import { itemKeys as drillS1ItemKeys } from "@/curriculum/keys/drills/s1";
 import { itemKeys as drillS2ItemKeys } from "@/curriculum/keys/drills/s2";
 import { itemKeys as drillS3ItemKeys } from "@/curriculum/keys/drills/s3";
-// TEMPORARY initial Scenario Drill seed (#24); remove when #36 (S4–S6 banks) syncs.
-import { itemKeys as drillSeedItemKeys } from "@/curriculum/keys/drills/seed";
+import { itemKeys as drillS4ItemKeys } from "@/curriculum/keys/drills/s4";
+import { itemKeys as drillS5ItemKeys } from "@/curriculum/keys/drills/s5";
+import { itemKeys as drillS6ItemKeys } from "@/curriculum/keys/drills/s6";
 import { itemKeys as mockS1ItemKeys } from "@/curriculum/keys/mocks/s1";
 import { itemKeys as mockS2ItemKeys } from "@/curriculum/keys/mocks/s2";
 import { itemKeys as mockS3ItemKeys } from "@/curriculum/keys/mocks/s3";
@@ -46,8 +47,9 @@ import { itemKeys as lesson66ItemKeys } from "@/curriculum/keys/tests/topic-6-ex
 import { publicItems as drillS1PublicItems } from "@/curriculum/public/items/drills/s1";
 import { publicItems as drillS2PublicItems } from "@/curriculum/public/items/drills/s2";
 import { publicItems as drillS3PublicItems } from "@/curriculum/public/items/drills/s3";
-// TEMPORARY initial Scenario Drill seed (#24); remove when #36 (S4–S6 banks) syncs.
-import { publicItems as drillSeedPublicItems } from "@/curriculum/public/items/drills/seed";
+import { publicItems as drillS4PublicItems } from "@/curriculum/public/items/drills/s4";
+import { publicItems as drillS5PublicItems } from "@/curriculum/public/items/drills/s5";
+import { publicItems as drillS6PublicItems } from "@/curriculum/public/items/drills/s6";
 import { publicItems as mockS1PublicItems } from "@/curriculum/public/items/mocks/s1";
 import { publicItems as mockS2PublicItems } from "@/curriculum/public/items/mocks/s2";
 import { publicItems as mockS3PublicItems } from "@/curriculum/public/items/mocks/s3";
@@ -101,7 +103,9 @@ export const REGISTERED_PUBLIC_ITEM_SETS: readonly (readonly unknown[])[] = [
   drillS1PublicItems,
   drillS2PublicItems,
   drillS3PublicItems,
-  drillSeedPublicItems,
+  drillS4PublicItems,
+  drillS5PublicItems,
+  drillS6PublicItems,
   mockS1PublicItems,
   mockS2PublicItems,
   mockS3PublicItems,
@@ -146,7 +150,9 @@ export const REGISTERED_KEY_SETS: readonly (readonly unknown[])[] = [
   drillS1ItemKeys,
   drillS2ItemKeys,
   drillS3ItemKeys,
-  drillSeedItemKeys,
+  drillS4ItemKeys,
+  drillS5ItemKeys,
+  drillS6ItemKeys,
   mockS1ItemKeys,
   mockS2ItemKeys,
   mockS3ItemKeys,

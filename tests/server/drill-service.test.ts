@@ -47,8 +47,8 @@ describe("Scenario Drill service on real PG18", () => {
     app = createDbClient(pg.appUrl);
 
     const base = await loadFullCurriculum();
-    const seedKey = base.keyByItemId.get("item-drill-seed-01");
-    if (!seedKey) throw new Error("Expected seed key item-drill-seed-01");
+    const seedKey = base.keyByItemId.get("item-drill-s1-01");
+    if (!seedKey) throw new Error("Expected drill key item-drill-s1-01");
 
     // Synthetic multi-pool catalog targeting the same Concept across S1, S4, and a mock/test item.
     const mkPub = (

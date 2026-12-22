@@ -203,7 +203,7 @@ describe("Strict Mock Exam Bank — Half A (Exam Scenarios S1–S3, 60 Verified 
     for (const scenarioId of HALF_A_SCENARIOS) {
       const keyFile = path.resolve(
         process.cwd(),
-        `src/curriculum/keys/mock/${scenarioId.toLowerCase()}.ts`,
+        `src/curriculum/keys/mocks/${scenarioId.toLowerCase()}.ts`,
       );
       expect(fs.existsSync(keyFile)).toBe(true);
 

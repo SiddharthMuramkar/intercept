@@ -4,6 +4,8 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { MOCK_EXAM_ITEM_COUNT } from "@/core/mock-exam";
+import { loadPublicCurriculum } from "@/curriculum/loader";
 import { createDbClient } from "@/db/client";
 import { startEphemeralPg18 } from "../helpers/pg18-harness";
 import { seedMockFixtureMetadata } from "../helpers/seed-mock-fixture";
@@ -126,11 +128,17 @@ export default async function globalSetup() {
     },
     stdio: "inherit",
   });
-  const adminClient = createDbClient(pg.adminUrl);
-  try {
-    await seedMockFixtureMetadata(adminClient.db);
-  } finally {
-    await adminClient.pool.end();
+  const pub = await loadPublicCurriculum();
+  const verifiedMockCount = pub.items.filter(
+    (item) => item.pool === "mock" && item.status === "verified",
+  ).length;
+  if (verifiedMockCount < MOCK_EXAM_ITEM_COUNT * 2) {
+    const adminClient = createDbClient(pg.adminUrl);
+    try {
+      await seedMockFixtureMetadata(adminClient.db);
+    } finally {
+      await adminClient.pool.end();
+    }
   }
   try {
     const ragIngestResult = await execFileAsync(

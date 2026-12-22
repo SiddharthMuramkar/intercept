@@ -80,10 +80,16 @@ function deterministicRng(seed = 42): () => number {
 
 describe("mock-exam stratified assembly (ADR-0008)", () => {
   it("keeps the 120-item fixture strictly under tests/fixtures/ and validates all 108 complementary pairings", () => {
-    expect(fs.existsSync(path.resolve(process.cwd(), "src/curriculum/public/items/mocks"))).toBe(
-      false,
-    );
-    expect(fs.existsSync(path.resolve(process.cwd(), "src/curriculum/keys/mocks"))).toBe(false);
+    for (const relDir of ["src/curriculum/public/items/mocks", "src/curriculum/keys/mocks"]) {
+      const absDir = path.resolve(process.cwd(), relDir);
+      if (!fs.existsSync(absDir)) continue;
+      for (const entry of fs.readdirSync(absDir)) {
+        const content = fs.readFileSync(path.join(absDir, entry), "utf8");
+        expect(content, `${relDir}/${entry} must not contain fixture text`).not.toContain(
+          "fixture-secret-rationale",
+        );
+      }
+    }
 
     const fixture = loadMockFixture();
     expect(fixture.publicItems).toHaveLength(120);

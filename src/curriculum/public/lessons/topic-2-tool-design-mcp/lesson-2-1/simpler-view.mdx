@@ -1,0 +1,13 @@
+## Everyday Analogy: Labeled Kitchen Drawers
+
+If two drawers are labeled **"Stuff"** and **"More Stuff,"** anyone grabbing a knife will open the wrong drawer half the time. Putting a sticky note on the fridge saying *"always check drawer 1 for food"* makes it even worse.
+
+- **Wrong fix:** Leave vague labels and add a complicated hall monitor to guess which drawer people want.
+- **Right fix:** Relabel each drawer specifically (**"Web Search Snippets"** vs **"Contract PDF Clauses"**), write what *doesn't* go inside, and remove the misleading fridge note.
+
+## Quick Checklist
+
+1. State **what it does**, **input/output format**, **edge cases**, and **when NOT to use it**.
+2. Rename or split overlapping catch-all tools (`analyze_document` → separate focused tools).
+3. Replace vague params (`data`, `user`) with explicit IDs (`document_id`, `user_id`).
+4. Remove keyword-biased rules from the system prompt that conflict with tool descriptions.

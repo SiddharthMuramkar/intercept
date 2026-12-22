@@ -195,6 +195,11 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 
+      - name: Build Next.js standalone app (for production hardening E2E)
+        env:
+          NODE_ENV: production
+        run: pnpm build
+
       - name: Run Playwright E2E suite
         run: pnpm test:e2e
 

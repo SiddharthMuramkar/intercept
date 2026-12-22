@@ -19,6 +19,16 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next();
   }
 
+  // Vercel Cron endpoints enforce constant-time Bearer CRON_SECRET inside the route handler
+  // and must never redirect to WorkOS HTML login pages.
+  if (pathname.startsWith("/api/cron/")) {
+    if (!request.headers.has("authorization")) {
+      const throttled = checkUnauthIpThrottle(request);
+      if (throttled) return throttled;
+    }
+    return NextResponse.next();
+  }
+
   // Non-production E2E auth cookie seeder (compile-time and runtime hard-disabled in production).
   if (process.env.NODE_ENV !== "production" && isE2EAuthSeedEnabled(process.env)) {
     const e2eCookie = request.cookies.get(E2E_SESSION_COOKIE_NAME)?.value;

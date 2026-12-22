@@ -11,11 +11,12 @@ export interface DbClient {
 }
 
 export function createDbClient(connectionString: string, config?: Partial<PoolConfig>): DbClient {
+  const isServerless = process.env.VERCEL === "1";
   const pool = new Pool({
     connectionString,
-    max: config?.max ?? 10,
-    idleTimeoutMillis: config?.idleTimeoutMillis ?? 30_000,
-    connectionTimeoutMillis: config?.connectionTimeoutMillis ?? 5_000,
+    max: config?.max ?? (isServerless ? 5 : 10),
+    idleTimeoutMillis: config?.idleTimeoutMillis ?? (isServerless ? 10_000 : 30_000),
+    connectionTimeoutMillis: config?.connectionTimeoutMillis ?? (isServerless ? 10_000 : 5_000),
     ...config,
   });
   const db = drizzle(pool, { schema });

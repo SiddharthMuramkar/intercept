@@ -91,6 +91,114 @@ const NOOP_LOGGER: MemoryWorkerLogger = {
   error() {},
 };
 
+export async function runIdleSessionSweepOnce(deps: {
+  readonly db: AppDb;
+  readonly boss: Pick<PgBoss, "send">;
+  readonly clock?: Clock;
+  readonly logger?: MemoryWorkerLogger;
+}): Promise<{ readonly scanned: number; readonly queued: number }> {
+  const clock = deps.clock ?? new SystemClock();
+  const logger = deps.logger ?? NOOP_LOGGER;
+  const now = clock.now();
+  const cutoff = new Date(now.getTime() - EXTRACTION_IDLE_TIMEOUT_MS);
+  const result = await deps.db.execute<{
+    tutor_session_id: string;
+    learner_id: string;
+  }>(
+    sql`SELECT tutor_session_id, learner_id FROM list_idle_tutor_sessions_for_extraction(${cutoff.toISOString()}::timestamptz, 50)`,
+  );
+
+  let queued = 0;
+  for (const row of result.rows) {
+    const didQueue = await withLearnerTx(deps.db, row.learner_id, async (tx) => {
+      const [session] = await tx
+        .select()
+        .from(tutorSessions)
+        .where(
+          and(
+            eq(tutorSessions.learnerId, row.learner_id),
+            eq(tutorSessions.tutorSessionId, row.tutor_session_id),
+          ),
+        )
+        .for("update")
+        .limit(1);
+
+      if (!session) {
+        return false;
+      }
+      if (
+        session.status !== "active" ||
+        session.extractionStatus !== "pending" ||
+        session.lastActivityAt >= cutoff
+      ) {
+        return false;
+      }
+
+      await tx
+        .update(tutorMessages)
+        .set({ reasoningContent: null })
+        .where(
+          and(
+            eq(tutorMessages.learnerId, row.learner_id),
+            eq(tutorMessages.tutorSessionId, row.tutor_session_id),
+          ),
+        );
+
+      await tx
+        .update(tutorSessions)
+        .set({
+          status: "closed",
+          closedAt: session.closedAt ?? now,
+          reasoningPrunedAt: session.reasoningPrunedAt ?? now,
+        })
+        .where(
+          and(
+            eq(tutorSessions.learnerId, row.learner_id),
+            eq(tutorSessions.tutorSessionId, row.tutor_session_id),
+          ),
+        );
+
+      const enq = await enqueueSessionExtractionTx(deps.boss, tx, {
+        learnerId: row.learner_id,
+        tutorSessionId: row.tutor_session_id,
+        reason: "idle_timeout",
+      });
+      return enq.enqueued;
+    });
+    if (didQueue) {
+      queued += 1;
+    }
+  }
+
+  logger.info("Idle Tutor Session sweep complete", { scanned: result.rows.length, queued });
+  return { scanned: result.rows.length, queued };
+}
+
+export async function runReasoningPruneSweepOnce(deps: {
+  readonly db: AppDb;
+  readonly clock?: Clock;
+  readonly logger?: MemoryWorkerLogger;
+}): Promise<{ readonly learners: number; readonly prunedSessions: number }> {
+  const clock = deps.clock ?? new SystemClock();
+  const logger = deps.logger ?? NOOP_LOGGER;
+  const tutorRepo = createPostgresTutorRepository(deps.db);
+  const now = clock.now();
+  const cutoff = new Date(now.getTime() - EXTRACTION_REASONING_PRUNE_AGE_MS);
+  const result = await deps.db.execute<{ learner_id: string }>(
+    sql`SELECT learner_id FROM list_learners_with_stale_reasoning(${cutoff.toISOString()}::timestamptz, 100)`,
+  );
+
+  let prunedSessions = 0;
+  for (const row of result.rows) {
+    prunedSessions += await tutorRepo.pruneInactiveReasoning(row.learner_id, cutoff, now);
+  }
+  logger.info("24h reasoning_content prune sweep complete", {
+    learners: result.rows.length,
+    prunedSessions,
+  });
+  return { learners: result.rows.length, prunedSessions };
+}
+
 /**
  * Starts the dedicated `pg-boss` v12 Learner Memory worker in its isolated `pgboss` schema.
  *
@@ -163,101 +271,20 @@ export async function startMemoryWorker(
   }, heartbeatIntervalMs);
   heartbeatTimer.unref?.();
 
-  const tutorRepo = createPostgresTutorRepository(options.db);
-
-  const runIdleSessionSweep = async () => {
-    const now = clock.now();
-    const cutoff = new Date(now.getTime() - EXTRACTION_IDLE_TIMEOUT_MS);
-    const result = await options.db.execute<{
-      tutor_session_id: string;
-      learner_id: string;
-    }>(
-      sql`SELECT tutor_session_id, learner_id FROM list_idle_tutor_sessions_for_extraction(${cutoff.toISOString()}::timestamptz, 50)`,
-    );
-
-    let queued = 0;
-    for (const row of result.rows) {
-      const didQueue = await withLearnerTx(options.db, row.learner_id, async (tx) => {
-        const [session] = await tx
-          .select()
-          .from(tutorSessions)
-          .where(
-            and(
-              eq(tutorSessions.learnerId, row.learner_id),
-              eq(tutorSessions.tutorSessionId, row.tutor_session_id),
-            ),
-          )
-          .for("update")
-          .limit(1);
-
-        if (!session) {
-          return false;
-        }
-        if (
-          session.status !== "active" ||
-          session.extractionStatus !== "pending" ||
-          session.lastActivityAt >= cutoff
-        ) {
-          return false;
-        }
-
-        await tx
-          .update(tutorMessages)
-          .set({ reasoningContent: null })
-          .where(
-            and(
-              eq(tutorMessages.learnerId, row.learner_id),
-              eq(tutorMessages.tutorSessionId, row.tutor_session_id),
-            ),
-          );
-
-        await tx
-          .update(tutorSessions)
-          .set({
-            status: "closed",
-            closedAt: session.closedAt ?? now,
-            reasoningPrunedAt: session.reasoningPrunedAt ?? now,
-          })
-          .where(
-            and(
-              eq(tutorSessions.learnerId, row.learner_id),
-              eq(tutorSessions.tutorSessionId, row.tutor_session_id),
-            ),
-          );
-
-        const enq = await enqueueSessionExtractionTx(boss, tx, {
-          learnerId: row.learner_id,
-          tutorSessionId: row.tutor_session_id,
-          reason: "idle_timeout",
-        });
-        return enq.enqueued;
-      });
-      if (didQueue) {
-        queued += 1;
-      }
-    }
-
-    logger.info("Idle Tutor Session sweep complete", { scanned: result.rows.length, queued });
-    return { scanned: result.rows.length, queued };
-  };
-
-  const runReasoningPruneSweep = async () => {
-    const now = clock.now();
-    const cutoff = new Date(now.getTime() - EXTRACTION_REASONING_PRUNE_AGE_MS);
-    const result = await options.db.execute<{ learner_id: string }>(
-      sql`SELECT learner_id FROM list_learners_with_stale_reasoning(${cutoff.toISOString()}::timestamptz, 100)`,
-    );
-
-    let prunedSessions = 0;
-    for (const row of result.rows) {
-      prunedSessions += await tutorRepo.pruneInactiveReasoning(row.learner_id, cutoff, now);
-    }
-    logger.info("24h reasoning_content prune sweep complete", {
-      learners: result.rows.length,
-      prunedSessions,
+  const runIdleSessionSweep = () =>
+    runIdleSessionSweepOnce({
+      db: options.db,
+      boss,
+      clock,
+      logger,
     });
-    return { learners: result.rows.length, prunedSessions };
-  };
+
+  const runReasoningPruneSweep = () =>
+    runReasoningPruneSweepOnce({
+      db: options.db,
+      clock,
+      logger,
+    });
 
   await boss.work(
     EXTRACTION_QUEUE,

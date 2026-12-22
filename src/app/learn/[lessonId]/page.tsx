@@ -7,6 +7,7 @@ import { lessonProseComponents } from "@/features/lesson/components/prose-compon
 import { RuntimeNotes } from "@/features/lesson/components/runtime-notes";
 import { LESSON_LAYOUT_COOKIE, parseLayoutCookie } from "@/features/lesson/layout";
 import { getRegisteredLesson } from "@/features/lesson/server/lesson-registry";
+import { hasActiveTestAttempt } from "@/lib/assessment/test-service";
 import { resolveVerifiedLearner } from "@/lib/auth/resolve-learner";
 import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
 
@@ -34,6 +35,8 @@ export default async function LessonPage({ params }: LessonPageProps) {
     redirect("/login");
   }
 
+  const tutorLocked = await hasActiveTestAttempt(getDb(), resolved.learner.learnerId, lessonId);
+
   const cookieStore = await cookies();
   const initialLayout = parseLayoutCookie(cookieStore.get(LESSON_LAYOUT_COOKIE)?.value);
   const { meta, widgetConfig, runtimeNotes, Prose, SimplerProse } = lesson;
@@ -55,6 +58,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
         goalSpec={widgetConfig.goalSpec}
         skipToTestHref={`/learn/${meta.lessonId}/test`}
         initialLayout={initialLayout}
+        tutorLocked={tutorLocked}
         prose={<Prose components={lessonProseComponents} />}
         simplerProse={<SimplerProse components={lessonProseComponents} />}
         runtimeNotes={<RuntimeNotes notes={runtimeNotes} />}

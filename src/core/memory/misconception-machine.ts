@@ -28,7 +28,15 @@ export type MisconceptionObservation =
   | { kind: "answered_other_wrong"; itemId: string; at: Date };
 
 export type MisconceptionEventType =
-  "observed" | "reactivated" | "regressed" | "streak_progress" | "streak_reset" | "remediated";
+  | "observed"
+  | "reactivated"
+  | "regressed"
+  | "streak_progress"
+  | "streak_reset"
+  | "remediated"
+  | "inferred_observed"
+  | "dismissed"
+  | "reset";
 
 export interface MisconceptionTransition {
   readonly type: MisconceptionEventType;
@@ -147,4 +155,59 @@ export function applyMisconceptionObservation(
 
 export function isMisconceptionOpen(status: MisconceptionStatus): boolean {
   return status === "active" || status === "regressed";
+}
+
+export interface LearnerMisconceptionAuditAction {
+  readonly record: MisconceptionRecord;
+  readonly event: {
+    readonly type: "dismissed" | "reset";
+    readonly from: MisconceptionStatus;
+    readonly to: MisconceptionStatus;
+  };
+}
+
+/**
+ * Transitions a Misconception to `dismissed_by_learner` while preserving its original
+ * `evidenceSource` so inferred Tutor extractions can never overwrite the dismissal.
+ */
+export function applyLearnerDismissal(
+  current: MisconceptionRecord,
+  _now: Date,
+): LearnerMisconceptionAuditAction {
+  return {
+    record: {
+      ...current,
+      status: "dismissed_by_learner",
+      streak: [],
+      remediatedAt: null,
+    },
+    event: {
+      type: "dismissed",
+      from: current.status,
+      to: "dismissed_by_learner",
+    },
+  };
+}
+
+/**
+ * Resets a dismissed or remediated Misconception back to `active` with a clean streak
+ * while preserving `evidenceSource` and append-only event history.
+ */
+export function applyLearnerMisconceptionReset(
+  current: MisconceptionRecord,
+  _now: Date,
+): LearnerMisconceptionAuditAction {
+  return {
+    record: {
+      ...current,
+      status: "active",
+      streak: [],
+      remediatedAt: null,
+    },
+    event: {
+      type: "reset",
+      from: current.status,
+      to: "active",
+    },
+  };
 }

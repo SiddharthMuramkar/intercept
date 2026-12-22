@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { retrievability } from "@/core/memory/fsrs-review";
 import { classifyMasteryBand } from "@/core/memory/mastery-band";
 import { isMisconceptionOpen, type MisconceptionStatus } from "@/core/memory/misconception-machine";
@@ -20,15 +20,29 @@ import type {
   TutorSessionStatus,
 } from "@/core/tutor/types";
 import type { AppDb } from "@/db/client";
-import { withLearnerTx } from "@/db/rls";
+import { type AppTransaction, withLearnerTx } from "@/db/rls";
 import {
   learnerConceptState,
+  learnerEpisodes,
   learnerMisconceptions,
   misconceptions,
   tutorMessages,
+  tutorSessionSummaries,
   tutorSessions,
 } from "@/db/schema";
 import type { WidgetStateSnapshot } from "@/widgets/contract";
+import type { ExtractionReason } from "@/worker/queues";
+
+export interface SessionExtractionEnqueueHook {
+  enqueueInTx(
+    tx: AppTransaction,
+    input: {
+      readonly learnerId: string;
+      readonly tutorSessionId: string;
+      readonly reason: ExtractionReason;
+    },
+  ): Promise<{ readonly enqueued: boolean; readonly jobId: string | null }>;
+}
 
 function mapSessionRow(row: typeof tutorSessions.$inferSelect): TutorSessionRecord {
   return {
@@ -110,7 +124,10 @@ function scopeWhere(learnerId: string, scope: TutorSessionScope) {
   );
 }
 
-export function createPostgresTutorRepository(db: AppDb): TutorSessionRepository {
+export function createPostgresTutorRepository(
+  db: AppDb,
+  options: { readonly enqueueExtraction?: SessionExtractionEnqueueHook } = {},
+): TutorSessionRepository {
   return {
     async getSessionById(learnerId, tutorSessionId) {
       return withLearnerTx(db, learnerId, async (tx) => {
@@ -299,6 +316,14 @@ export function createPostgresTutorRepository(db: AppDb): TutorSessionRepository
           )
           .returning();
 
+        if (updated && options.enqueueExtraction) {
+          await options.enqueueExtraction.enqueueInTx(tx, {
+            learnerId,
+            tutorSessionId,
+            reason: existing.scopeType === "lesson" ? "explicit_close" : "debrief_close",
+          });
+        }
+
         return updated ? mapSessionRow(updated) : null;
       });
     },
@@ -391,10 +416,68 @@ export function createPostgresTutorRepository(db: AppDb): TutorSessionRepository
           throw new Error("tutor_sessions rollover update returned no row");
         }
 
+        if (options.enqueueExtraction) {
+          await options.enqueueExtraction.enqueueInTx(tx, {
+            learnerId: input.learnerId,
+            tutorSessionId: oldRow.tutorSessionId,
+            reason: "rollover",
+          });
+        }
+
         return {
           oldSession: mapSessionRow(updatedOld),
           newSession: mapSessionRow(newRow),
         };
+      });
+    },
+
+    async closeOtherActiveLessonSessions(learnerId, keepLessonId, now) {
+      return withLearnerTx(db, learnerId, async (tx) => {
+        const others = await tx
+          .select({ tutorSessionId: tutorSessions.tutorSessionId })
+          .from(tutorSessions)
+          .where(
+            and(
+              eq(tutorSessions.learnerId, learnerId),
+              eq(tutorSessions.scopeType, "lesson"),
+              eq(tutorSessions.status, "active"),
+              ne(tutorSessions.lessonId, keepLessonId),
+            ),
+          )
+          .for("update");
+
+        if (others.length === 0) {
+          return 0;
+        }
+        const ids = others.map((o) => o.tutorSessionId);
+        await tx
+          .update(tutorMessages)
+          .set({ reasoningContent: null })
+          .where(
+            and(eq(tutorMessages.learnerId, learnerId), inArray(tutorMessages.tutorSessionId, ids)),
+          );
+        await tx
+          .update(tutorSessions)
+          .set({
+            status: "closed",
+            closedAt: now,
+            reasoningPrunedAt: now,
+            lastActivityAt: now,
+          })
+          .where(
+            and(eq(tutorSessions.learnerId, learnerId), inArray(tutorSessions.tutorSessionId, ids)),
+          );
+
+        if (options.enqueueExtraction) {
+          for (const tutorSessionId of ids) {
+            await options.enqueueExtraction.enqueueInTx(tx, {
+              learnerId,
+              tutorSessionId,
+              reason: "lesson_switch",
+            });
+          }
+        }
+        return ids.length;
       });
     },
 
@@ -433,7 +516,7 @@ export function createPostgresTutorRepository(db: AppDb): TutorSessionRepository
 }
 
 /**
- * Loads the Learner's current Layer 1 & Layer 2 memory under RLS and freezes it
+ * Loads the Learner's current Layer 1–4 memory under RLS and freezes it
  * into a deterministic sorted-key snapshot with coarse staleness buckets.
  */
 export async function loadFrozenLearnerMemorySnapshot(
@@ -458,6 +541,29 @@ export async function loadFrozenLearnerMemorySnapshot(
       .from(learnerMisconceptions)
       .innerJoin(misconceptions, eq(misconceptions.code, learnerMisconceptions.code))
       .where(eq(learnerMisconceptions.learnerId, learnerId));
+
+    const summaryRows = await tx
+      .select({
+        scopeType: tutorSessionSummaries.scopeType,
+        lessonId: tutorSessionSummaries.lessonId,
+        summaryText: tutorSessionSummaries.summaryText,
+        recommendedNext: tutorSessionSummaries.recommendedNext,
+      })
+      .from(tutorSessionSummaries)
+      .where(eq(tutorSessionSummaries.learnerId, learnerId))
+      .orderBy(desc(tutorSessionSummaries.endedAt))
+      .limit(3);
+
+    const episodeRows = await tx
+      .select({
+        episodeKind: learnerEpisodes.episodeKind,
+        conceptId: learnerEpisodes.conceptId,
+        summary: learnerEpisodes.summary,
+      })
+      .from(learnerEpisodes)
+      .where(eq(learnerEpisodes.learnerId, learnerId))
+      .orderBy(desc(learnerEpisodes.createdAt))
+      .limit(4);
 
     const blockedConceptIds = new Set<string>();
     for (const row of misconceptionRows) {
@@ -504,6 +610,17 @@ export async function loadFrozenLearnerMemorySnapshot(
         title: m.title,
         status: m.status,
         evidenceSource: m.evidenceSource,
+      })),
+      recentSummaries: summaryRows.map((s) => ({
+        scopeType: s.scopeType as TutorScopeType,
+        lessonId: s.lessonId,
+        summaryText: s.summaryText,
+        recommendedNext: s.recommendedNext,
+      })),
+      relevantEpisodes: episodeRows.map((e) => ({
+        kind: e.episodeKind,
+        conceptId: e.conceptId,
+        summary: e.summary,
       })),
     });
   });

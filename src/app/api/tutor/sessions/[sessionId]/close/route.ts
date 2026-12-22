@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { handleTutorSessionClose } from "@/lib/api/tutor-handler";
 import { hasActiveTestAttempt } from "@/lib/assessment/test-service";
 import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
+import { getRuntimeExtractionEnqueuer } from "@/lib/memory/pgboss-producer";
 import {
   getRuntimeLithosAiAdapter,
   resolveLessonTutorContext,
@@ -24,5 +25,6 @@ export async function POST(_request: Request, context: { params: Promise<{ sessi
     resolveLessonContext: resolveLessonTutorContext,
     resolveTestDebriefContext: (learnerId, attemptId) =>
       resolveTestDebriefTutorContext(db, clock, learnerId, attemptId),
+    enqueueExtraction: getRuntimeExtractionEnqueuer(),
   });
 }

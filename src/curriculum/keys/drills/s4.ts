@@ -128,8 +128,8 @@ export const itemKeys: readonly AssessmentItemKey[] = [
       C: "MIS-HOOK-03",
       D: "MIS-TOOL-05",
     },
-    primaryConceptId: "d1.hooks.pre_tool_policy_interception",
-    secondaryConceptIds: ["d1.hooks.deterministic_vs_probabilistic_enforcement"],
+    primaryConceptId: "d1.hooks.deterministic_vs_probabilistic_enforcement",
+    secondaryConceptIds: ["d1.hooks.pre_tool_policy_interception"],
     taskStatementId: "1.5",
     examDomain: "D1",
     sourceRefs: [

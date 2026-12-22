@@ -100,8 +100,8 @@ jobs:
       - name: TypeScript typecheck
         run: pnpm typecheck
 
-      - name: Curriculum schema, blueprint, widget dry-run & IP hygiene verification
-        run: pnpm curriculum:verify
+      - name: Curriculum schema, blueprint, release coverage, widget dry-run & IP hygiene verification
+        run: pnpm curriculum:verify --release
 
   vitest-real-pg18:
     name: Vitest Unit & Real PG18 Integration Suite

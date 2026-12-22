@@ -541,10 +541,10 @@ export const itemKeys: readonly AssessmentItemKey[] = [
       C: "MIS-PROV-01",
       D: "MIS-PROV-01",
     },
-    primaryConceptId: "d5.provenance.temporal_conflict_annotation",
+    primaryConceptId: "d5.provenance.format_matched_synthesis_rendering",
     secondaryConceptIds: [
       "d5.provenance.claim_source_mapping_preservation",
-      "d5.provenance.format_matched_synthesis_rendering",
+      "d5.provenance.temporal_conflict_annotation",
     ],
     taskStatementId: "5.6",
     examDomain: "D5",

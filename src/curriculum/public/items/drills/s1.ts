@@ -43,28 +43,26 @@ return extractText(response.content);`,
     pool: "drill",
     scenarioId: "S1",
     scenarioBrief:
-      "A residential solar-inverter manufacturer operates a warranty triage agent that calls lookup_serial_number, read_fault_history, and check_installer_coverage during diagnostics.",
+      "A residential solar-inverter manufacturer operates a warranty triage agent that uses lookup_serial_number, read_fault_history, and check_installer_coverage to diagnose varied homeowner complaints.",
     artifactExhibit: {
-      title: "Message History Assembly Error",
-      kind: "json",
-      filename: "history-snapshot.json",
-      content: `[
-  { "role": "assistant", "content": [
-      { "type": "tool_use", "id": "toolu_01Alpha", "name": "lookup_serial_number", "input": { "serial": "INV-8841" } },
-      { "type": "tool_use", "id": "toolu_02Bravo", "name": "read_fault_history", "input": { "serial": "INV-8841" } }
-  ]},
-  { "role": "user", "content": [
-      { "type": "text", "text": "Serial lookup completed: active 25-year warranty." },
-      { "type": "tool_result", "tool_use_id": "call_01Alpha", "content": "{\\"faults\\": [\\"E14\\"]}" }
-  ]}
-]`,
+      title: "Hardcoded Triage Decision Tree",
+      kind: "code",
+      language: "typescript",
+      filename: "warranty-router.ts",
+      content: `export async function diagnoseTicket(ticket: string) {
+  // Always invokes all three tools in fixed order regardless of complaint
+  const serial = await lookupSerialNumber(ticket);
+  const faults = await readFaultHistory(serial);
+  const coverage = await checkInstallerCoverage(serial);
+  return summarizeWarranty(ticket, serial, faults, coverage);
+}`,
     },
-    stem: "Every request involving two diagnostic calls fails API validation immediately after the first turn. Which fix corrects the tool-result contract cleanly?",
+    stem: "Homeowners writing about simple warranty transfer dates wait through slow fault-history dumps, while complex multi-fault complaints never trigger follow-up checks discovered mid-turn. Which architecture aligns with CCAR-F v1.2?",
     options: {
-      A: "Replace the assistant message with plain text listing requested tools so the Messages API skips tool_use_id pairing checks.",
-      B: "Set tool_use_id to the tool function name instead of generated IDs so parallel retries reuse static labels.",
-      C: "Drop the leading text block and send one user turn with all tool_result blocks matching each exact tool_use.id.",
-      D: "Append a synthetic 'skipped' tool_result only on timeouts while keeping the custom 'call_01Alpha' ID prefix.",
+      A: "Expand the static script to run five fixed tool calls before prompting Claude once so every possible complaint field is prefetched upfront.",
+      B: "Replace the tools with a keyword-matching regex tree inside application code that guesses a single static sequence from the opening message.",
+      C: "Let Claude choose tools dynamically inside an agentic loop based on live context and prior tool results instead of a fixed tree.",
+      D: "Remove fault-history and installer-coverage tools entirely so the agent responds from warranty policy prose without gathering live state.",
     },
     status: "verified",
     contentVersion: 1,
@@ -280,13 +278,13 @@ return extractText(response.content);`,
     pool: "drill",
     scenarioId: "S1",
     scenarioBrief:
-      "A payroll SaaS vendor operates a support agent that handles direct-deposit timing inquiries, W-2 downloads, and manual ACH reversal requests.",
-    stem: "Transcript reviews uncover two distinct bugs: when a caller explicitly says 'Please connect me to a human specialist right now,' the agent insists on running three troubleshooting checks first; meanwhile, when an employer asks for an undocumented waiver of a late-filing statutory penalty, the agent invents a one-time exception. What escalation policy corrects both bugs?",
+      "A payroll SaaS vendor operates a support agent handling direct-deposit timing inquiries, W-2 downloads, and manual ACH reversal requests. Its escalation router currently triggers handoffs whenever a sentiment classifier scores < 0.35 or the model reports self-confidence below 6/10.",
+    stem: "Audits show calm callers asking 'Connect me to a human specialist right now' get blocked behind troubleshooting, while employers requesting undocumented statutory waivers are never escalated because Claude rates its own confidence 9/10. What escalation design corrects these failures?",
     options: {
-      A: "Run a sentiment classifier and transfer only when negative tone persists across two user turns.",
-      B: "Transfer immediately on explicit human requests and escalate policy gaps instead of inventing waivers.",
-      C: "Have the agent emit a 1–10 confidence score and transfer only when reported confidence falls below 6.",
-      D: "Escalate every frustrated ticket automatically even when standard self-service steps resolve it.",
+      A: "Tune the sentiment cutoff from 0.35 to 0.55 and average two separate sentiment models before escalating any payroll ticket.",
+      B: "Drop sentiment and raw confidence proxies; escalate on explicit human requests, policy gaps, and calibrated thresholds.",
+      C: "Keep the 1–10 self-confidence score and raise the threshold to 9.5/10 so uncertain ACH reversals escalate more aggressively.",
+      D: "Escalate every message containing frustration keywords automatically even when standard self-service W-2 steps resolve the request.",
     },
     status: "verified",
     contentVersion: 1,

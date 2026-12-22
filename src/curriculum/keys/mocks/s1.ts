@@ -26,8 +26,8 @@ export const itemKeys: readonly AssessmentItemKey[] = [
       C: "MIS-LOOP-01",
       D: "MIS-LOOP-02",
     },
-    primaryConceptId: "d1.loop.stop_reason_control",
-    secondaryConceptIds: ["d1.loop.termination_antipatterns"],
+    primaryConceptId: "d1.loop.termination_antipatterns",
+    secondaryConceptIds: ["d1.loop.stop_reason_control"],
     taskStatementId: "1.1",
     examDomain: "D1",
     sourceRefs: [

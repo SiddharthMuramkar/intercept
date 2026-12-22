@@ -416,10 +416,10 @@ export const itemKeys: readonly AssessmentItemKey[] = [
       C: "MIS-CC-08",
       D: "MIS-ERR-01",
     },
-    primaryConceptId: "d3.iteration.test_driven_refinement",
+    primaryConceptId: "d3.iteration.batched_vs_sequential_feedback",
     secondaryConceptIds: [
       "d3.iteration.concrete_io_examples",
-      "d3.iteration.batched_vs_sequential_feedback",
+      "d3.iteration.test_driven_refinement",
     ],
     taskStatementId: "3.5",
     examDomain: "D3",

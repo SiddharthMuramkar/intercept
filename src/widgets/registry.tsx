@@ -5,10 +5,14 @@ import { engine as agentLoopStepper } from "@/widgets/engines/agent-loop-stepper
 import { AgentLoopStepperView } from "@/widgets/engines/agent-loop-stepper/view";
 import { engine as batchVsRealtimeCalculator } from "@/widgets/engines/batch-vs-realtime-calculator/engine";
 import { BatchVsRealtimeCalculatorView } from "@/widgets/engines/batch-vs-realtime-calculator/view";
+import { engine as mcpProtocolInspector } from "@/widgets/engines/mcp-protocol-inspector/engine";
+import { McpProtocolInspectorView } from "@/widgets/engines/mcp-protocol-inspector/view";
 import { engine as promptOutputComparator } from "@/widgets/engines/prompt-output-comparator/engine";
 import { PromptOutputComparatorView } from "@/widgets/engines/prompt-output-comparator/view";
 import { engine as schemaRetryPipeline } from "@/widgets/engines/schema-retry-pipeline/engine";
 import { SchemaRetryPipelineView } from "@/widgets/engines/schema-retry-pipeline/view";
+import { engine as toolSchemaWorkbench } from "@/widgets/engines/tool-schema-workbench/engine";
+import { ToolSchemaWorkbenchView } from "@/widgets/engines/tool-schema-workbench/view";
 
 export interface WidgetPresetMeta {
   readonly id: string;
@@ -34,6 +38,8 @@ export interface WidgetModule {
 
 const MODULES: Partial<Record<WidgetEngineId, WidgetModule>> = {
   "agent-loop-stepper": { engine: agentLoopStepper, View: AgentLoopStepperView },
+  "tool-schema-workbench": { engine: toolSchemaWorkbench, View: ToolSchemaWorkbenchView },
+  "mcp-protocol-inspector": { engine: mcpProtocolInspector, View: McpProtocolInspectorView },
   "prompt-output-comparator": {
     engine: promptOutputComparator,
     View: PromptOutputComparatorView,

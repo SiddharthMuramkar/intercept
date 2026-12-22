@@ -1,0 +1,27 @@
+## Making Validation Loops Actually Converge
+
+Once JSON parses cleanly, production extraction pipelines rely on deterministic validation and bounded retries (<WidgetRef kind="node" id="node_retry_loop">Feedback Retry</WidgetRef>)—not blind re-prompts.
+
+### 1. Build a Three-Part Retry-with-Error-Feedback Prompt
+
+When validation detects a fixable format, schema, or calculation defect, include all three artifacts in the retry turn (<WidgetRef kind="lines" fileId="retry-feedback.ts" startLine={2} endLine={6}>retry-feedback.ts</WidgetRef>):
+
+1. **Original source document** — so Claude re-grounds directly in the evidence.
+2. **Failed JSON extraction** — so Claude sees what went wrong.
+3. **Exact validation error message(s)** — so Claude corrects the specific constraint rather than guessing.
+
+### 2. Know When NOT to Retry
+
+If a required value is **genuinely absent from the source document** (<WidgetRef kind="lines" fileId="retry-feedback.ts" startLine={1} endLine={1}>absent-data guard</WidgetRef>), retrying wastes turns and pressures the model into hallucinating a fake value. Stop immediately and return `null` (or route for external retrieval / human review).
+
+### 3. Extract Self-Checking Conflict Fields
+
+Strict JSON schemas cannot verify arithmetic. Extract `calculated_total` alongside `stated_total` and a `conflict_detected` boolean (<WidgetRef kind="node" id="node_semantic_check">Reconcile Totals</WidgetRef>) so application code reliably flags discrepancies like `$420` vs `$450`.
+
+### 4. Track `detected_pattern` for Feedback Analytics
+
+Tagging code-review and extraction findings with `detected_pattern` metadata lets teams cluster **false-positive dismissals** systematically and target the exact prompt rule causing noise—instead of reacting to isolated anecdotes.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect both **Math Mismatch** and **Sparse Note (no PO)**, and enable all four Task 4.4 safeguards (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

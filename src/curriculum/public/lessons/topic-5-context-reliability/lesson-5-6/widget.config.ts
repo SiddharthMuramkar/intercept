@@ -1,0 +1,235 @@
+import type { WidgetConfig } from "@/curriculum/schema";
+import { runtimeNotes } from "./runtime-notes";
+
+export const widgetConfig: WidgetConfig = {
+  widgetId: "widget-lesson-5-6-provenance-synthesis",
+  engineId: "reliability-escalation-router",
+  title: "Reliability Router — Claim-Source Provenance & Conflict Synthesis",
+  simplerViewSummary:
+    "Inspect three energy-grid claims combining credible sources from different dates and conflicting forecasts. Keep URLs, excerpts, and publication dates intact, mark real disagreements as contested, and match each section's format to its data type.",
+  presets: [
+    {
+      id: "reset",
+      label: "Reset",
+      description: "Full provenance tracking starting at claim 1.",
+    },
+    {
+      id: "broken",
+      label: "Load Broken State",
+      description:
+        "Drops claim-source mappings, picks one conflicting statistic silently, omits dates, and flattens everything into uniform prose.",
+    },
+    {
+      id: "reference_fix",
+      label: "Load Reference Fix",
+      description:
+        "Preserves claim-source-date mappings, separates well-established vs contested claims, and renders tables, prose, and structured lists appropriately.",
+    },
+  ],
+  goalSpec: {
+    id: "goal-lesson-5-6-provenance",
+    title: "Preserve Provenance, Temporal Dates & Contested Findings",
+    prompt:
+      "The broken synthesizer drops citations during summarization, silently picks one conflicting reserve figure, hides publication dates, and flattens financial tables into prose. Repair all four controls.",
+    successCriteriaSummary:
+      "Claim-source map preserved, established-vs-contested conflict mode, temporal dates required, and format-matched rendering enabled.",
+    checks: [
+      {
+        code: "CLAIM_SOURCE_MAP",
+        description: "Preserve structured claim-source URLs, document names, and excerpts",
+        field: "preserveClaimSourceMap",
+        expected: true,
+      },
+      {
+        code: "CONFLICT_ANNOTATION",
+        description:
+          "Annotate conflicting credible values in well-established vs contested sections",
+        field: "conflictAnnotationMode",
+        expected: "established_vs_contested",
+      },
+      {
+        code: "TEMPORAL_DATES",
+        description: "Require publication or data-collection dates in structured outputs",
+        field: "requireTemporalDates",
+        expected: true,
+      },
+      {
+        code: "FORMAT_MATCHED",
+        description: "Match output format to content type (tables, prose, structured lists)",
+        field: "formatMatchedRendering",
+        expected: true,
+      },
+    ],
+  },
+  crossLinkTargets: {
+    nodeIds: ["node_provenance_ledger", "node_coverage_report", "node_runtime_notes"],
+    fileIds: ["synthesis-ledger.ts"],
+    stepCount: 3,
+  },
+  engineConfig: {
+    widgetId: "widget-lesson-5-6-provenance-synthesis",
+    variant: "provenance",
+    title: "Regional Energy Grid Synthesis Ledger",
+    escalationCases: [],
+    workers: [],
+    segments: [],
+    claims: [
+      {
+        index: 0,
+        id: "claim_capacity_conflict",
+        claimLabel: "2027 Peak Capacity Forecast",
+        dataType: "financial",
+        expectedFormat: "table",
+        sources: [
+          {
+            sourceName: "ISO Annual Outlook",
+            url: "https://grid-iso.example.org/outlook-2026",
+            publishedAt: "2026-09-02",
+            valueText: "42.1 GW peak capacity",
+            excerpt: "Baseline 2027 summer peak capacity reaches 42.1 GW assuming committed solar.",
+          },
+          {
+            sourceName: "State Regulator Brief",
+            url: "https://puc.example.gov/brief-2026-09",
+            publishedAt: "2026-09-18",
+            valueText: "38.7 GW peak capacity",
+            excerpt: "Delayed substation upgrades reduce firm 2027 peak capacity to 38.7 GW.",
+          },
+        ],
+        conflictKind: "genuine_conflict",
+      },
+      {
+        index: 1,
+        id: "claim_reserve_temporal",
+        claimLabel: "Reserve Margin Trajectory",
+        dataType: "news",
+        expectedFormat: "prose",
+        sources: [
+          {
+            sourceName: "Q1 Operations Bulletin",
+            url: "https://grid-iso.example.org/q1-2025",
+            publishedAt: "2025-03-15",
+            valueText: "11.4% reserve margin",
+            excerpt: "Winter reserve margin measured 11.4% before battery additions.",
+          },
+          {
+            sourceName: "Q3 Operations Bulletin",
+            url: "https://grid-iso.example.org/q3-2026",
+            publishedAt: "2026-09-20",
+            valueText: "16.8% reserve margin",
+            excerpt: "Following 2.4 GW storage commissioning, reserves rose to 16.8%.",
+          },
+        ],
+        conflictKind: "temporal_shift",
+      },
+      {
+        index: 2,
+        id: "claim_breaker_spec",
+        claimLabel: "Intertie Relay Upgrade Requirements",
+        dataType: "technical",
+        expectedFormat: "structured_list",
+        sources: [
+          {
+            sourceName: "Transmission Standard TS-14",
+            url: "https://standards.example.org/ts-14",
+            publishedAt: "2026-06-11",
+            valueText: "Dual-redundant fiber trip paths",
+            excerpt:
+              "All 345 kV interties require independent A/B relay channels with <12 ms clearing.",
+          },
+        ],
+        conflictKind: "consistent",
+      },
+    ],
+    files: [
+      {
+        fileId: "synthesis-ledger.ts",
+        filename: "synthesis-ledger.ts",
+        language: "typescript",
+        lines: [
+          "interface ProvenanceClaim {",
+          "  claimText: string;",
+          "  status: 'well_established' | 'contested';",
+          "  sources: { name: string; url: string; publishedAt: string; excerpt: string }[];",
+          "  renderAs: 'table' | 'prose' | 'structured_list';",
+          "}",
+        ],
+      },
+    ],
+    presets: {
+      reset: {
+        label: "Reset",
+        description: "Full provenance tracking at Claim 1.",
+        stepIndex: 0,
+        controls: {
+          routingMode: "explicit_criteria",
+          honorExplicitHumanImmediately: true,
+          multiMatchBehavior: "request_identifiers",
+          includeStructuredHandoff: true,
+          localTransientRetry: true,
+          structuredErrorEnvelope: true,
+          distinguishEmptyFromFailure: true,
+          gracefulPartialSynthesis: true,
+          emitCoverageAnnotations: true,
+          segmentLevelValidation: true,
+          labeledSetCalibration: true,
+          routeConflictsToHuman: true,
+          stratifiedSamplingPct: 10,
+          preserveClaimSourceMap: true,
+          conflictAnnotationMode: "established_vs_contested",
+          requireTemporalDates: true,
+          formatMatchedRendering: true,
+        },
+      },
+      broken: {
+        label: "Load Broken State",
+        description: "Stripped citations, silent conflict choice, no dates, uniform prose.",
+        stepIndex: 0,
+        controls: {
+          routingMode: "explicit_criteria",
+          honorExplicitHumanImmediately: true,
+          multiMatchBehavior: "request_identifiers",
+          includeStructuredHandoff: true,
+          localTransientRetry: true,
+          structuredErrorEnvelope: true,
+          distinguishEmptyFromFailure: true,
+          gracefulPartialSynthesis: true,
+          emitCoverageAnnotations: true,
+          segmentLevelValidation: true,
+          labeledSetCalibration: true,
+          routeConflictsToHuman: true,
+          stratifiedSamplingPct: 10,
+          preserveClaimSourceMap: false,
+          conflictAnnotationMode: "pick_single_value",
+          requireTemporalDates: false,
+          formatMatchedRendering: false,
+        },
+      },
+      reference_fix: {
+        label: "Load Reference Fix",
+        description: "Full claim-source-date lineage, contested flags, and matched formats.",
+        stepIndex: 1,
+        controls: {
+          routingMode: "explicit_criteria",
+          honorExplicitHumanImmediately: true,
+          multiMatchBehavior: "request_identifiers",
+          includeStructuredHandoff: true,
+          localTransientRetry: true,
+          structuredErrorEnvelope: true,
+          distinguishEmptyFromFailure: true,
+          gracefulPartialSynthesis: true,
+          emitCoverageAnnotations: true,
+          segmentLevelValidation: true,
+          labeledSetCalibration: true,
+          routeConflictsToHuman: true,
+          stratifiedSamplingPct: 10,
+          preserveClaimSourceMap: true,
+          conflictAnnotationMode: "established_vs_contested",
+          requireTemporalDates: true,
+          formatMatchedRendering: true,
+        },
+      },
+    },
+    runtimeNotes: [...runtimeNotes],
+  },
+};

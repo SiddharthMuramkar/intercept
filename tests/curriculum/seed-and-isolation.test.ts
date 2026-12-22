@@ -71,8 +71,8 @@ describe("Seed Curriculum (6 Topics, Lesson 1.1+, Test Items) & Server-Only Key 
       (async () => {
         const { loadFullCurriculum } = await import("./src/curriculum/keys-loader.ts");
         const full = await loadFullCurriculum();
-        const lesson11Ids = ["item-test-1-1-01", "item-test-1-1-02", "item-test-1-1-03", "item-test-1-1-04"];
-        const lesson11Keys = full.keys.filter((k) => lesson11Ids.includes(k.itemId));
+        const lesson11Ids = new Set(["item-test-1-1-01", "item-test-1-1-02", "item-test-1-1-03", "item-test-1-1-04"]);
+        const lesson11Keys = full.keys.filter((k) => lesson11Ids.has(k.itemId));
         console.log(JSON.stringify({
           itemCount: full.items.length,
           keyCount: full.keys.length,

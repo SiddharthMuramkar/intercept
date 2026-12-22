@@ -6,6 +6,18 @@ import { itemKeys as lesson14ItemKeys } from "@/curriculum/keys/tests/topic-1-ag
 import { itemKeys as lesson15ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-5";
 import { itemKeys as lesson16ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-6";
 import { itemKeys as lesson17ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-7";
+import { itemKeys as lesson41ItemKeys } from "@/curriculum/keys/tests/topic-4-prompt-structured-output/lesson-4-1";
+import { itemKeys as lesson42ItemKeys } from "@/curriculum/keys/tests/topic-4-prompt-structured-output/lesson-4-2";
+import { itemKeys as lesson43ItemKeys } from "@/curriculum/keys/tests/topic-4-prompt-structured-output/lesson-4-3";
+import { itemKeys as lesson44ItemKeys } from "@/curriculum/keys/tests/topic-4-prompt-structured-output/lesson-4-4";
+import { itemKeys as lesson45ItemKeys } from "@/curriculum/keys/tests/topic-4-prompt-structured-output/lesson-4-5";
+import { itemKeys as lesson46ItemKeys } from "@/curriculum/keys/tests/topic-4-prompt-structured-output/lesson-4-6";
+import { itemKeys as lesson51ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-1";
+import { itemKeys as lesson52ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-2";
+import { itemKeys as lesson53ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-3";
+import { itemKeys as lesson54ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-4";
+import { itemKeys as lesson55ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-5";
+import { itemKeys as lesson56ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-6";
 import { publicItems as lesson11PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-1";
 import { publicItems as lesson12PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-2";
 import { publicItems as lesson13PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-3";
@@ -13,6 +25,18 @@ import { publicItems as lesson14PublicItems } from "@/curriculum/public/items/te
 import { publicItems as lesson15PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-5";
 import { publicItems as lesson16PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-6";
 import { publicItems as lesson17PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-7";
+import { publicItems as lesson41PublicItems } from "@/curriculum/public/items/tests/topic-4-prompt-structured-output/lesson-4-1";
+import { publicItems as lesson42PublicItems } from "@/curriculum/public/items/tests/topic-4-prompt-structured-output/lesson-4-2";
+import { publicItems as lesson43PublicItems } from "@/curriculum/public/items/tests/topic-4-prompt-structured-output/lesson-4-3";
+import { publicItems as lesson44PublicItems } from "@/curriculum/public/items/tests/topic-4-prompt-structured-output/lesson-4-4";
+import { publicItems as lesson45PublicItems } from "@/curriculum/public/items/tests/topic-4-prompt-structured-output/lesson-4-5";
+import { publicItems as lesson46PublicItems } from "@/curriculum/public/items/tests/topic-4-prompt-structured-output/lesson-4-6";
+import { publicItems as lesson51PublicItems } from "@/curriculum/public/items/tests/topic-5-context-reliability/lesson-5-1";
+import { publicItems as lesson52PublicItems } from "@/curriculum/public/items/tests/topic-5-context-reliability/lesson-5-2";
+import { publicItems as lesson53PublicItems } from "@/curriculum/public/items/tests/topic-5-context-reliability/lesson-5-3";
+import { publicItems as lesson54PublicItems } from "@/curriculum/public/items/tests/topic-5-context-reliability/lesson-5-4";
+import { publicItems as lesson55PublicItems } from "@/curriculum/public/items/tests/topic-5-context-reliability/lesson-5-5";
+import { publicItems as lesson56PublicItems } from "@/curriculum/public/items/tests/topic-5-context-reliability/lesson-5-6";
 import { MISCONCEPTIONS } from "@/curriculum/registries";
 import { type AssessmentCatalog, createAssessmentCatalog } from "./catalog";
 
@@ -31,6 +55,18 @@ export const REGISTERED_PUBLIC_ITEM_SETS: readonly (readonly unknown[])[] = [
   lesson15PublicItems,
   lesson16PublicItems,
   lesson17PublicItems,
+  lesson41PublicItems,
+  lesson42PublicItems,
+  lesson43PublicItems,
+  lesson44PublicItems,
+  lesson45PublicItems,
+  lesson46PublicItems,
+  lesson51PublicItems,
+  lesson52PublicItems,
+  lesson53PublicItems,
+  lesson54PublicItems,
+  lesson55PublicItems,
+  lesson56PublicItems,
 ];
 export const REGISTERED_KEY_SETS: readonly (readonly unknown[])[] = [
   lesson11ItemKeys,
@@ -40,6 +76,18 @@ export const REGISTERED_KEY_SETS: readonly (readonly unknown[])[] = [
   lesson15ItemKeys,
   lesson16ItemKeys,
   lesson17ItemKeys,
+  lesson41ItemKeys,
+  lesson42ItemKeys,
+  lesson43ItemKeys,
+  lesson44ItemKeys,
+  lesson45ItemKeys,
+  lesson46ItemKeys,
+  lesson51ItemKeys,
+  lesson52ItemKeys,
+  lesson53ItemKeys,
+  lesson54ItemKeys,
+  lesson55ItemKeys,
+  lesson56ItemKeys,
 ];
 
 let cached: AssessmentCatalog | null = null;

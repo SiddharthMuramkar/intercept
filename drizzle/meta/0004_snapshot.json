@@ -1,0 +1,837 @@
+{
+  "id": "f18eb530-87ff-4c65-a464-430f1d998679",
+  "prevId": "b33dfc59-21ae-4022-9569-b6a9f24bc96c",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.assessment_items": {
+      "name": "assessment_items",
+      "schema": "",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "content_version": {
+          "name": "content_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "supersedes_id": {
+          "name": "supersedes_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pool": {
+          "name": "pool",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lesson_id": {
+          "name": "lesson_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "exam_domain": {
+          "name": "exam_domain",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_statement_id": {
+          "name": "task_statement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exam_scenario": {
+          "name": "exam_scenario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mock_scenario_type": {
+          "name": "mock_scenario_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mock_block": {
+          "name": "mock_block",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "primary_concept_id": {
+          "name": "primary_concept_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secondary_concept_ids": {
+          "name": "secondary_concept_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "blueprint_version": {
+          "name": "blueprint_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1.2'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "items_pool_status_idx": {
+          "name": "items_pool_status_idx",
+          "columns": [
+            {
+              "expression": "pool",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "exam_scenario",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "mock_block",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "items_lesson_idx": {
+          "name": "items_lesson_idx",
+          "columns": [
+            {
+              "expression": "lesson_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"assessment_items\".\"pool\" = 'test'",
+          "concurrently": false
+        },
+        "items_primary_concept_idx": {
+          "name": "items_primary_concept_idx",
+          "columns": [
+            {
+              "expression": "primary_concept_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "assessment_items_supersedes_id_assessment_items_item_id_fk": {
+          "name": "assessment_items_supersedes_id_assessment_items_item_id_fk",
+          "tableFrom": "assessment_items",
+          "columnsFrom": [
+            "supersedes_id"
+          ],
+          "tableTo": "assessment_items",
+          "columnsTo": [
+            "item_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "assessment_items_lesson_id_lessons_lesson_id_fk": {
+          "name": "assessment_items_lesson_id_lessons_lesson_id_fk",
+          "tableFrom": "assessment_items",
+          "columnsFrom": [
+            "lesson_id"
+          ],
+          "tableTo": "lessons",
+          "columnsTo": [
+            "lesson_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "assessment_items_primary_concept_id_concepts_concept_id_fk": {
+          "name": "assessment_items_primary_concept_id_concepts_concept_id_fk",
+          "tableFrom": "assessment_items",
+          "columnsFrom": [
+            "primary_concept_id"
+          ],
+          "tableTo": "concepts",
+          "columnsTo": [
+            "concept_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "assessment_items_pool_check": {
+          "name": "assessment_items_pool_check",
+          "value": "\"assessment_items\".\"pool\" IN ('test', 'drill', 'mock')"
+        },
+        "assessment_items_exam_domain_check": {
+          "name": "assessment_items_exam_domain_check",
+          "value": "\"assessment_items\".\"exam_domain\" BETWEEN 1 AND 5"
+        },
+        "assessment_items_mock_type_check": {
+          "name": "assessment_items_mock_type_check",
+          "value": "\"assessment_items\".\"mock_scenario_type\" IS NULL OR \"assessment_items\".\"mock_scenario_type\" IN ('A', 'B')"
+        },
+        "assessment_items_mock_block_check": {
+          "name": "assessment_items_mock_block_check",
+          "value": "\"assessment_items\".\"mock_block\" IS NULL OR \"assessment_items\".\"mock_block\" IN ('half-1', 'half-2')"
+        },
+        "assessment_items_status_check": {
+          "name": "assessment_items_status_check",
+          "value": "\"assessment_items\".\"status\" IN ('draft', 'verified', 'retired')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.concepts": {
+      "name": "concepts",
+      "schema": "",
+      "columns": {
+        "concept_id": {
+          "name": "concept_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "exam_domain": {
+          "name": "exam_domain",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_statement_ids": {
+          "name": "task_statement_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "blueprint_version": {
+          "name": "blueprint_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1.2'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "replaced_by_ids": {
+          "name": "replaced_by_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "concepts_domain_status_idx": {
+          "name": "concepts_domain_status_idx",
+          "columns": [
+            {
+              "expression": "exam_domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "concepts_exam_domain_check": {
+          "name": "concepts_exam_domain_check",
+          "value": "\"concepts\".\"exam_domain\" BETWEEN 1 AND 5"
+        },
+        "concepts_status_check": {
+          "name": "concepts_status_check",
+          "value": "\"concepts\".\"status\" IN ('draft', 'verified', 'retired')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.learner_lesson_progress": {
+      "name": "learner_lesson_progress",
+      "schema": "",
+      "columns": {
+        "learner_id": {
+          "name": "learner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lesson_id": {
+          "name": "lesson_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topic_id": {
+          "name": "topic_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'not_started'"
+        },
+        "last_visited_at": {
+          "name": "last_visited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "llp_learner_topic_idx": {
+          "name": "llp_learner_topic_idx",
+          "columns": [
+            {
+              "expression": "learner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "topic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "learner_lesson_progress_learner_id_learners_learner_id_fk": {
+          "name": "learner_lesson_progress_learner_id_learners_learner_id_fk",
+          "tableFrom": "learner_lesson_progress",
+          "columnsFrom": [
+            "learner_id"
+          ],
+          "tableTo": "learners",
+          "columnsTo": [
+            "learner_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "learner_lesson_progress_learner_id_lesson_id_pk": {
+          "name": "learner_lesson_progress_learner_id_lesson_id_pk",
+          "columns": [
+            "learner_id",
+            "lesson_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "llp_status_check": {
+          "name": "llp_status_check",
+          "value": "\"learner_lesson_progress\".\"status\" IN ('not_started', 'in_progress', 'completed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.learners": {
+      "name": "learners",
+      "schema": "",
+      "columns": {
+        "learner_id": {
+          "name": "learner_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workos_user_id": {
+          "name": "workos_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "email_verified_at": {
+          "name": "email_verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "learners_workos_user_id_unique": {
+          "name": "learners_workos_user_id_unique",
+          "columns": [
+            "workos_user_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "learners_status_check": {
+          "name": "learners_status_check",
+          "value": "\"learners\".\"status\" IN ('active', 'suspended')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.lessons": {
+      "name": "lessons",
+      "schema": "",
+      "columns": {
+        "lesson_id": {
+          "name": "lesson_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "topic_id": {
+          "name": "topic_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exam_domain": {
+          "name": "exam_domain",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "task_statement_id": {
+          "name": "task_statement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "exam_scenario": {
+          "name": "exam_scenario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "widget_engine_id": {
+          "name": "widget_engine_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "blueprint_version": {
+          "name": "blueprint_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1.2'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "lessons_topic_id_topics_topic_id_fk": {
+          "name": "lessons_topic_id_topics_topic_id_fk",
+          "tableFrom": "lessons",
+          "columnsFrom": [
+            "topic_id"
+          ],
+          "tableTo": "topics",
+          "columnsTo": [
+            "topic_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "lessons_slug_unique": {
+          "name": "lessons_slug_unique",
+          "columns": [
+            "slug"
+          ],
+          "nullsNotDistinct": false
+        },
+        "lessons_topic_sort_unique": {
+          "name": "lessons_topic_sort_unique",
+          "columns": [
+            "topic_id",
+            "sort_order"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "lessons_exam_domain_check": {
+          "name": "lessons_exam_domain_check",
+          "value": "\"lessons\".\"exam_domain\" IS NULL OR \"lessons\".\"exam_domain\" BETWEEN 1 AND 5"
+        },
+        "lessons_status_check": {
+          "name": "lessons_status_check",
+          "value": "\"lessons\".\"status\" IN ('draft', 'verified', 'retired')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.misconceptions": {
+      "name": "misconceptions",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "exam_domain": {
+          "name": "exam_domain",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "concept_id": {
+          "name": "concept_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "distractor_archetype": {
+          "name": "distractor_archetype",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remediation_hint": {
+          "name": "remediation_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "allow_single_item_fallback": {
+          "name": "allow_single_item_fallback",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "blueprint_version": {
+          "name": "blueprint_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1.2'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "replaced_by_ids": {
+          "name": "replaced_by_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "misconceptions_concept_id_concepts_concept_id_fk": {
+          "name": "misconceptions_concept_id_concepts_concept_id_fk",
+          "tableFrom": "misconceptions",
+          "columnsFrom": [
+            "concept_id"
+          ],
+          "tableTo": "concepts",
+          "columnsTo": [
+            "concept_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "misconceptions_exam_domain_check": {
+          "name": "misconceptions_exam_domain_check",
+          "value": "\"misconceptions\".\"exam_domain\" BETWEEN 1 AND 5"
+        },
+        "misconceptions_status_check": {
+          "name": "misconceptions_status_check",
+          "value": "\"misconceptions\".\"status\" IN ('draft', 'verified', 'retired')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.topics": {
+      "name": "topics",
+      "schema": "",
+      "columns": {
+        "topic_id": {
+          "name": "topic_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exam_domain": {
+          "name": "exam_domain",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "blueprint_version": {
+          "name": "blueprint_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1.2'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "topics_sort_order_unique": {
+          "name": "topics_sort_order_unique",
+          "columns": [
+            "sort_order"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "topics_exam_domain_check": {
+          "name": "topics_exam_domain_check",
+          "value": "\"topics\".\"exam_domain\" IS NULL OR \"topics\".\"exam_domain\" BETWEEN 1 AND 5"
+        },
+        "topics_status_check": {
+          "name": "topics_status_check",
+          "value": "\"topics\".\"status\" IN ('draft', 'verified', 'retired')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

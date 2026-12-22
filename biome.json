@@ -61,6 +61,48 @@
                   {
                     "group": ["drizzle-orm", "drizzle-orm/*", "pg"],
                     "message": "src/core/ must remain persistence-agnostic; keep SQL/Drizzle adapters under src/db/."
+                  },
+                  {
+                    "group": [
+                      "@/curriculum/keys/*",
+                      "@/curriculum/keys-loader",
+                      "**/curriculum/keys/**"
+                    ],
+                    "message": "Server-only answer keys cannot be imported from src/core/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/components/**/*.ts",
+        "src/components/**/*.tsx",
+        "src/widgets/**/*.ts",
+        "src/widgets/**/*.tsx",
+        "src/curriculum/public/**/*.ts",
+        "src/curriculum/public/**/*.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/curriculum/keys/*",
+                      "@/curriculum/keys-loader",
+                      "**/curriculum/keys/**",
+                      "../keys/**",
+                      "../../keys/**",
+                      "../../../keys/**"
+                    ],
+                    "message": "Layer 1 key-isolation guard (ADR-0006): client/widget/public modules must NEVER import server-only answer keys."
                   }
                 ]
               }

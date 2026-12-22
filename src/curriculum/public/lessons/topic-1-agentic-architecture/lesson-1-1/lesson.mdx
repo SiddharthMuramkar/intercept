@@ -1,0 +1,36 @@
+## The Core Contract of an Agentic Loop
+
+An autonomous Claude agent is a **state-driven request/response loop**, not a scripted flowchart. On every iteration, your host runtime sends the conversation history plus tool definitions to Claude (<WidgetRef kind="node" id="node_model_request">Model Request</WidgetRef>) and inspects **`response.stop_reason`** (<WidgetRef kind="node" id="node_stop_reason_router">stop_reason Router</WidgetRef>) to decide the next state transition.
+
+### 1. Branch Strictly on `stop_reason`
+
+Two `stop_reason` values govern the core CCAR-F v1.2 agentic loop:
+
+- **`stop_reason === "tool_use"`** — Claude requested one or more tool invocations. Execute every requested tool (<WidgetRef kind="node" id="node_tool_executor">Tool Executor</WidgetRef>), append the assistant message unchanged, append the tool results, and loop back to the model.
+- **`stop_reason === "end_turn"`** — Claude has completed its reasoning and produced the final response (<WidgetRef kind="node" id="node_end_turn_exit">End Turn Exit</WidgetRef>). Exit the loop cleanly.
+- **`stop_reason === "max_tokens"`** — Output hit the token ceiling mid-generation. Inspect the trailing block (<WidgetRef kind="lines" fileId="agent-loop.ts" startLine={5} endLine={8}>max_tokens guard</WidgetRef>): if a `tool_use` block was truncated, discard the partial turn and retry rather than executing malformed JSON.
+
+### 2. Preserve Parallel `tool_result` Turn Hygiene
+
+Claude frequently emits **multiple parallel `tool_use` blocks** in a single assistant turn (for example, checking shipment status and SLA policy simultaneously). Your host runtime must:
+
+1. Append the assistant message's full `content` array untouched.
+2. Append **one** `user` message whose `content` array starts with **all** matching `tool_result` blocks (<WidgetRef kind="node" id="node_tool_result_bundle">Single-Turn tool_result Bundle</WidgetRef> and <WidgetRef kind="lines" fileId="agent-loop.ts" startLine={9} endLine={13}>loop bundling code</WidgetRef>).
+
+Splitting parallel `tool_result` blocks across separate `user` turns or inserting conversational text before them triggers API validation errors (`tool_use ids were found without tool_result blocks immediately after`) or degrades Claude's willingness to invoke tools in parallel on subsequent turns.
+
+### 3. Dynamic Selection vs. Brittle Decision Trees
+
+Letting Claude observe each `tool_result` and choose the next tool dynamically handles unexpected states—missing records, secondary policy exceptions, or early resolution—far more reliably than hardcoding a rigid step-by-step decision tree in application code. Reserve programmatic gates and hooks for **mandatory compliance invariants** (covered in Tasks 1.4 and 1.5), not ordinary investigative routing.
+
+### 4. Three Exam-Classic Termination Anti-Patterns
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> to observe why these shortcuts fail in production:
+
+1. **Exiting on assistant `text` presence:** Claude routinely emits brief status prose (*"I'll check that shipment now..."*) in the same turn as `tool_use` blocks. Checking `content.some(b => b.type === "text")` aborts the workflow before any tool executes.
+2. **Parsing natural-language completion markers (`"DONE"` / `"RESOLVED"`):** Fragile against ordinary phrasing variations or quoted ticket history containing the marker word.
+3. **Using a fixed iteration cap as the primary stopping mechanism:** Short caps truncate multi-step investigations; a high cap belongs strictly as a runaway safety guard, never as normal exit logic.
+
+### Break/Fix Challenge
+
+Switch to <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect why <WidgetRef kind="step" stepIndex={1}>Turn 1</WidgetRef> aborts prematurely and corrupts parallel results, then repair the loop contract (or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>) before starting the 4-item Test.

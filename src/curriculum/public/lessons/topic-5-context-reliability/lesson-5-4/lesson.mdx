@@ -1,0 +1,28 @@
+## Recognizing Long-Session Context Degradation
+
+During extended exploration of large codebases, reading dozens of files inside one coordinator session produces a signature failure mode: the model starts giving **inconsistent answers** and referencing **"typical patterns"** (*"standard idempotency middleware"*) instead of the actual classes discovered earlier (`ReplayWindowGuard.verify()`).
+
+### 1. Isolate Verbose Discovery in Subagents
+
+Spawn focused subagents for noisy investigative questions—*"find all test targets"*, *"trace replay-window dependencies"*—so raw file dumps and grep transcripts stay inside disposable subagent contexts (<WidgetRef kind="node" id="node_tool_outputs">Tool Outputs</WidgetRef>, <WidgetRef kind="lines" fileId="exploration-coordinator.ts" startLine={1} endLine={1}>line 1</WidgetRef>). The coordinator receives only concise, structured findings and preserves high-level architectural awareness.
+
+### 2. Persist Findings in Scratchpad Files & Phase Summaries
+
+Chat history degrades; disk files do not. Pair two external memory artifacts (<WidgetRef kind="node" id="node_exploration_artifacts">Exploration Artifacts</WidgetRef>):
+
+- **Scratchpad files** (<WidgetRef kind="lines" fileId="exploration-coordinator.ts" startLine={2} endLine={2}>line 2</WidgetRef>): Record verified file paths, line numbers, invariants, and open questions so later phases read exact facts back instead of trusting faded session prose.
+- **Phase summaries** (<WidgetRef kind="lines" fileId="exploration-coordinator.ts" startLine={5} endLine={5}>line 5</WidgetRef>): Before launching the next phase of subagents, synthesize Phase N's key discoveries into a crisp brief and inject that summary into each Phase N+1 subagent's initial context.
+
+### 3. Export Crash-Recovery Manifests
+
+For multi-agent audits that can fail mid-run, have each agent export structured state to a known path—completed phases, pending targets, and artifact paths (<WidgetRef kind="lines" fileId="exploration-coordinator.ts" startLine={3} endLine={3}>line 3</WidgetRef>). On resume, the coordinator loads the manifest and injects saved state into replacement prompts rather than starting from zero.
+
+### 4. Compact Verbose Discovery Sessions with `/compact`
+
+When an interactive or long-running exploration session fills with stale discovery output, invoke **`/compact`** (<WidgetRef kind="node" id="node_sliding_window">Sliding Window</WidgetRef>, <WidgetRef kind="lines" fileId="exploration-coordinator.ts" startLine={4} endLine={4}>line 4</WidgetRef>) to shrink active history while leaning on your scratchpad and manifest for exact symbol integrity.
+
+Check <WidgetRef kind="node" id="node_runtime_notes">Runtime Notes</WidgetRef> for current Claude Code `/compact` details.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> at <WidgetRef kind="step" stepIndex={3}>Phase 4</WidgetRef> to observe `SensorIngestBus.ts:118` and `ReplayWindowGuard.verify()` degrading into vague generic descriptions, then enable all five safeguards (or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

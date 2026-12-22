@@ -50,6 +50,20 @@
       "when": 1797908727948,
       "tag": "0006_assessment_and_memory_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797910530292,
+      "tag": "0007_tutor_sessions_and_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797910530723,
+      "tag": "0008_tutor_rls_and_grants",
+      "breakpoints": true
     }
   ]
 }

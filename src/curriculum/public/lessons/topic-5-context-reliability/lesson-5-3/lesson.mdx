@@ -1,0 +1,33 @@
+## Structured Failure Propagation Beats Opaque Strings
+
+In multi-agent pipelines, individual subagents inevitably encounter timeouts, rate limits, permission denials, and zero-match queries. How those failures travel back to the coordinator determines whether the system recovers gracefully or silently corrupts the final report.
+
+### 1. Return a Structured Error Envelope
+
+Never return a vague string like `"lookup failed"` or an empty array. Emit structured context (<WidgetRef kind="node" id="node_error_envelope">Structured Error Envelope</WidgetRef>, <WidgetRef kind="lines" fileId="error-envelope.ts" startLine={1} endLine={7}>error-envelope.ts</WidgetRef>):
+
+- **`failure_type`:** Distinguishes transient `timeout` / `http_5xx` from non-retryable `permission_denied` or `not_found`.
+- **`attempted_query`:** Records the exact parameters tried so the coordinator never loops with the same failing query.
+- **`partial_results`:** Preserves any records retrieved before the fault occurred.
+- **`alternatives`:** Suggests fallback sources, narrower date windows, or alternate identifiers.
+
+### 2. Access Failures Are Not Valid Empty Results
+
+A successful recall-ledger query returning **zero matches** (`valid_empty`) is positive evidence that no recalls exist. A **timeout or 503** means *we do not know yet*. Conflating the two leads coordinators to either claim *"no issues found"* during an outage or endlessly retry a legitimate empty result.
+
+### 3. Local Recovery Before Escalation
+
+Give subagents **local retry handling** for brief transient faults. Only unrecoverable errors (exhausted retries, permission errors, dead upstream endpoints) propagate to the coordinator—alongside what was tried and any partial findings.
+
+### 4. Avoid Both Opposite Anti-Patterns
+
+- **Silent suppression:** Returning empty success on failure hides blind spots so stakeholders trust an incomplete answer.
+- **Nuclear workflow abort:** Crashing the entire multi-agent job on one degraded worker discards healthy findings from sibling workers.
+
+Instead, proceed with **graceful partial synthesis** and emit explicit **coverage annotations** (<WidgetRef kind="node" id="node_coverage_report">Coverage Gap Report</WidgetRef>) separating well-supported conclusions from source-unavailable gaps.
+
+Review <WidgetRef kind="node" id="node_runtime_notes">Runtime Notes</WidgetRef> for production checkpointing context.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> to watch one degraded subagent abort the whole pharmaceutical briefing at <WidgetRef kind="step" stepIndex={2}>Worker 3</WidgetRef>, then repair all five propagation safeguards (or check <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

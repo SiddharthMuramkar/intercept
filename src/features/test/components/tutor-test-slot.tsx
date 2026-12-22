@@ -1,10 +1,13 @@
+"use client";
+
 import { Lock, MessageCircleQuestion } from "lucide-react";
+import { TutorChat } from "@/features/tutor/components/tutor-chat";
 
 /**
  * Tutor surface on the Test page: locked while an attempt is active (no hints, no
- * Widget access) and a debrief slot after submission for the Tutor to attach to.
+ * Widget access) and a debrief conversation after submission (Widget mutations disabled).
  */
-export function TutorTestSlot({ locked }: { locked: boolean }) {
+export function TutorTestSlot({ locked, attemptId }: { locked: boolean; attemptId?: string }) {
   return (
     <aside
       aria-label="Tutor"
@@ -33,10 +36,15 @@ export function TutorTestSlot({ locked }: { locked: boolean }) {
         <section
           aria-label="Tutor debrief"
           data-testid="tutor-debrief-slot"
-          className="mt-2 rounded-[var(--radius-sm)] border border-dashed border-[var(--border-interactive)] p-3 text-[13px] leading-[1.6] text-[var(--ink-secondary)]"
+          className="mt-2 space-y-3 rounded-[var(--radius-sm)] border border-dashed border-[var(--border-interactive)] p-3 text-[13px] leading-[1.6] text-[var(--ink-secondary)]"
         >
-          Your Test is graded. The Tutor can walk through any item with you once the debrief
-          conversation ships.
+          <p>
+            Your Test is graded. Ask the Tutor to walk through any question or distractor rationale.
+            Widget actions stay disabled during debriefs.
+          </p>
+          {attemptId ? (
+            <TutorChat scope={{ scopeType: "test_debrief", attemptId }} active={true} />
+          ) : null}
         </section>
       )}
     </aside>

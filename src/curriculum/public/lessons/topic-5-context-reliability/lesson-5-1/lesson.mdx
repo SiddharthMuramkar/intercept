@@ -1,0 +1,33 @@
+## Why Long Conversations Lose Critical Details
+
+Even with large context windows, accuracy drops long before a request hits the token ceiling. Four distinct mechanisms erode reliability across multi-turn interactions: **lossy progressive summarization**, **verbose tool-output accumulation**, **lost-in-the-middle recall decay**, and—newly emphasized in **CCAR-F v1.2**—**unbounded sliding-window omission and tool-definition overhead**.
+
+### 1. Pin Exact Transactional Facts Outside Summaries
+
+When a runtime repeatedly condenses conversation history with progressive summarization, prose stays fluent while exact figures evaporate: `CLD-9021` becomes *"the refrigerated container"*, `$42,800` becomes *"around forty thousand dollars"*, and `2026-11-18` becomes *"mid-November"*.
+
+Extract exact IDs, amounts, dates, statuses, and customer-stated expectations into a dedicated, **unsummarized "case facts" block** (<WidgetRef kind="node" id="node_case_facts">Pinned Case Facts</WidgetRef> and <WidgetRef kind="lines" fileId="context-assembler.ts" startLine={1} endLine={1}>line 1</WidgetRef>) injected on every turn. In multi-issue threads, maintain structured per-issue entries so updating issue B never overwrites exact facts for issue A.
+
+### 2. Trim Verbose Tool Outputs & Compact Upstream Handoffs
+
+Raw enterprise lookups often return 40+ fields—internal audit flags, duplicated nested metadata, serialized blobs—when the decision needs five. Allowing raw payloads to sit inside history compounds cost and crowds out key constraints.
+
+- Project only decision-relevant fields before appending tool outputs (<WidgetRef kind="node" id="node_tool_outputs">Tool Outputs</WidgetRef>, <WidgetRef kind="lines" fileId="context-assembler.ts" startLine={5} endLine={5}>line 5</WidgetRef>).
+- In multi-agent workflows, instruct upstream agents to return **structured facts, citations, publication dates, and relevance scores** instead of verbose transcripts or full reasoning chains when downstream agents operate under tight context budgets.
+
+### 3. Sliding Windows & Tool-Definition Context Overhead (v1.2 Addition)
+
+CCAR-F v1.2 explicitly adds two architectural budget levers:
+
+- **Tool-definition context overhead (<WidgetRef kind="node" id="node_tool_definitions">Tool Definitions</WidgetRef>):** Every registered tool schema—name, description, and JSON parameters—consumes context tokens on *every* turn even when unused. Giving a support agent 58 tools across unrelated departments burns tens of thousands of tokens before the user says a word. Scope each agent strictly to its task-relevant tools (<WidgetRef kind="lines" fileId="context-assembler.ts" startLine={2} endLine={2}>line 2</WidgetRef>).
+- **Sliding windows over history and retrieved results (<WidgetRef kind="node" id="node_sliding_window">Sliding Window</WidgetRef>):** Keep full coherent turns inside a bounded recent window while evicting stale retrieved documents and superseded intermediate turns (<WidgetRef kind="lines" fileId="context-assembler.ts" startLine={3} endLine={4}>lines 3–4</WidgetRef>), always paired with your pinned case facts block so exact early commitments survive eviction.
+
+### 4. Counter Lost-in-the-Middle Position Effects
+
+Models recall content placed at the **beginning** and **end** of long prompts much more reliably than facts buried in the middle (<WidgetRef kind="node" id="node_lost_in_middle">Position Ordering</WidgetRef>). Place an executive **key-findings summary at the start**, organize detailed evidence beneath explicit section headers, and keep active constraints at the end.
+
+Check the dated <WidgetRef kind="node" id="node_runtime_notes">Runtime Notes</WidgetRef> below the Widget for current server-side compaction and context-editing API behavior—remember, those live API headers are never tested in graded CCAR-F v1.2 items.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> at <WidgetRef kind="step" stepIndex={3}>Turn 16</WidgetRef> and inspect how 58 tool definitions, raw outputs, an unbounded window, and missing pinned facts overflow the budget and soften `CLD-9021`. Repair the pipeline (or compare against <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>) before taking the 4-item Test.

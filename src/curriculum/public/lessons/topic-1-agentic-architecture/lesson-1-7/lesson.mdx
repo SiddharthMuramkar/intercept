@@ -1,0 +1,24 @@
+## Managing Session State, Resumption & Forking
+
+Long-running engineering tasks span hours and multiple architectural branches. Pick the right session transition based on whether **history**, **exploration**, or **underlying files** changed (<WidgetRef kind="lines" fileId="session-dag.ts" startLine={1} endLine={6}>session-dag.ts</WidgetRef>).
+
+### 1. Named Resumption (`--resume`)
+
+For multi-part work on the same unchanged task, resume the named session (<WidgetRef kind="node" id="node_baseline">Baseline Session</WidgetRef>) with `claude --resume <name-or-id>`. You preserve full prior context without re-reading unchanged modules.
+
+### 2. Branching With `fork_session`
+
+When you want to test two competing designs from a shared analysis baseline without polluting the original transcript, pass `resume: baseId, forkSession: true` (<WidgetRef kind="node" id="node_fork_a">Fork Branch</WidgetRef>).
+
+- **Critical boundary:** `fork_session` branches **conversation history only**—it **never** clones, snapshots, or reverts files on disk (<WidgetRef kind="node" id="node_disk_state">Working Tree</WidgetRef>). Pair with git branches or file checkpointing if experiments mutate the filesystem.
+
+### 3. Handling External File Modifications
+
+Two choices apply when files changed between sessions:
+
+- **Small targeted edits:** Resume the session, **explicitly list the modified files**, and ask for targeted re-analysis of only what changed.
+- **Broad refactors / stale tool outputs:** Start a **fresh session seeded with a structured summary** of verified decisions and open work (<WidgetRef kind="node" id="node_fresh_summary">Fresh Summary Session</WidgetRef>). Replaying stale file reads wastes tokens and anchors the model on deleted code.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> to inspect both stale-resume and disk-rollback assumptions at <WidgetRef kind="step" stepIndex={1}>Step 2</WidgetRef>, then repair both settings (<WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

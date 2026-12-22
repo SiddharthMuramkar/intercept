@@ -1,0 +1,7 @@
+## The Simple Version
+
+Three guardrails keep multi-step support agents safe:
+
+1. **Use code locks, not sticky notes.** A prompt warning is a sticky note—sometimes ignored. A `PreToolUse` gate plus deny rules is a locked door that always blocks unverified or over-limit refunds.
+2. **`allowedTools` is a fast-pass, not a fence.** It only skips approval prompts for listed tools; use `disallowedTools` or deny rules to block tools completely.
+3. **Send a briefing card to the human.** Because the human cannot read your chat log, include the customer ID, what went wrong, what the agent already tried, and the recommended next action.

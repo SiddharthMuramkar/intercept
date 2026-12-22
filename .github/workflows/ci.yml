@@ -1,0 +1,214 @@
+name: CI
+
+# =============================================================================
+# Intercept — Pull Request & Mainline Verification Workflow
+# Spec #17 / Ticket #39 / ADR-0005 / ADR-0006 / ADR-0010
+#
+# Runs:
+#   1. Ops topology, Caddyfile, backup/restore real-PG18 drill, and smoke unit checks
+#   2. Biome lint, TypeScript typecheck, and curriculum:verify
+#   3. Vitest unit + real ephemeral PostgreSQL 18 + pgvector integration suite
+#   4. Production standalone build + post-build server-only answer-key leakage scan
+#   5. Playwright E2E suite (real PG18 + fake AI/Parallel stubs + non-prod auth seed)
+#
+# Explicitly EXCLUDES manual live upstream checks (WorkOS Staging OAuth & LithosAI
+# Preserved Thinking smoke tests must be triggered manually with opt-in credentials).
+# =============================================================================
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - feat/intercept-v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  CI: "true"
+
+jobs:
+  ops-and-topology:
+    name: Ops Topology, Caddyfile & PG18 Restore Drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 26.15.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+
+      - name: Validate production and dev Docker Compose config
+        run: |
+          docker compose --env-file .env.example -f docker-compose.yml config --quiet
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.dev.yml config --quiet
+
+      - name: Validate deploy/Caddyfile with Caddy 2.11
+        run: |
+          docker run --rm --label intercept-test=true \
+            -e APP_DOMAIN=intercept.example.com \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: Shell syntax validation
+        run: |
+          bash -n scripts/ops/backup-postgres.sh
+          bash -n scripts/ops/restore-drill.sh
+          bash -n deploy/postgres/init/01-init-roles-and-extensions.sh
+
+      - name: Pre-pull pgvector/pgvector:1.0.0-pg18-trixie
+        run: docker pull pgvector/pgvector:1.0.0-pg18-trixie
+
+      - name: Run ops contract checks & disposable-container PG18 restore drill
+        run: node --test scripts/ops/checks/*.check.mjs
+
+  static-and-curriculum:
+    name: Lint (Biome), Typecheck & Curriculum Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm 12
+        uses: pnpm/action-setup@v4
+        with:
+          version: "12.30.1"
+
+      - name: Setup Node.js 26.15.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Biome lint and formatting check
+        run: pnpm lint
+
+      - name: TypeScript typecheck
+        run: pnpm typecheck
+
+      - name: Curriculum schema, blueprint, release coverage, widget dry-run & IP hygiene verification
+        run: pnpm curriculum:verify --release
+
+  vitest-real-pg18:
+    name: Vitest Unit & Real PG18 Integration Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm 12
+        uses: pnpm/action-setup@v4
+        with:
+          version: "12.30.1"
+
+      - name: Setup Node.js 26.15.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pre-pull pgvector/pgvector:1.0.0-pg18-trixie for ephemeral PG18 tests
+        run: docker pull pgvector/pgvector:1.0.0-pg18-trixie
+
+      - name: Run Vitest suite against real ephemeral PostgreSQL 18 + pgvector
+        run: pnpm test
+
+  build-and-leakage-scan:
+    name: Production Build & Post-Build server-only Leakage Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm 12
+        uses: pnpm/action-setup@v4
+        with:
+          version: "12.30.1"
+
+      - name: Setup Node.js 26.15.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Next.js standalone app (zero baked public/redirect URLs)
+        env:
+          NODE_ENV: production
+        run: pnpm build
+
+      - name: Build shared pg-boss worker and production ops CLI bundles
+        run: pnpm build:worker
+
+      - name: Post-build server-only answer-key leakage scan on .next/static
+        run: pnpm curriculum:verify:build
+
+  playwright-e2e:
+    name: Playwright E2E (Real PG18 + Fake AI Stubs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs:
+      - static-and-curriculum
+      - build-and-leakage-scan
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm 12
+        uses: pnpm/action-setup@v4
+        with:
+          version: "12.30.1"
+
+      - name: Setup Node.js 26.15.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pre-pull pgvector/pgvector:1.0.0-pg18-trixie for Playwright E2E harness
+        run: docker pull pgvector/pgvector:1.0.0-pg18-trixie
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build Next.js standalone app (for production hardening E2E)
+        env:
+          NODE_ENV: production
+        run: pnpm build
+
+      - name: Run Playwright E2E suite
+        run: pnpm test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

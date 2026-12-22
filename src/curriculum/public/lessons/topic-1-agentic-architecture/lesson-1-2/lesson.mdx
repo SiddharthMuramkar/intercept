@@ -1,0 +1,25 @@
+## Hub-and-Spoke Multi-Agent Orchestration
+
+In a coordinator-subagent architecture, **every control decision flows through the hub** (<WidgetRef kind="node" id="node_coordinator">Coordinator Hub</WidgetRef>). Subagents stay narrow and stateless: they investigate one assigned slice, return structured cited findings to the coordinator, and never call siblings or route the overall workflow themselves.
+
+### 1. Why Hub-and-Spoke Beats Direct Peer Handoffs
+
+Keeping routing, aggregation, retry policy, and observability centralized inside <WidgetRef kind="node" id="node_coordinator">Coordinator Hub</WidgetRef> gives you:
+
+- **One source of truth for errors and partial failures:** when a single specialist hits a timeout, the coordinator decides whether to retry, narrow scope, or note the gap—instead of hiding errors inside peer messages.
+- **Clean observability:** every delegated task, latency spike, and source citation passes through the hub (<WidgetRef kind="lines" fileId="research-coordinator.ts" startLine={4} endLine={8}>coordinator fan-out code</WidgetRef>).
+
+### 2. Subagents Run in Isolated Context
+
+A spawned subagent (<WidgetRef kind="node" id="node_sub_tariff">Rate Tariff Subagent</WidgetRef>, <WidgetRef kind="node" id="node_sub_filings">Docket Filings Subagent</WidgetRef>, <WidgetRef kind="node" id="node_sub_policy">Grid Policy Subagent</WidgetRef>) **never inherits** the coordinator's conversation history or sibling outputs automatically. Every required fact, constraint, and prior URL must travel explicitly inside the subagent's prompt payload.
+
+### 3. Dynamic Dispatch & Non-Overlapping Breadth Partitioning
+
+Avoid blindly invoking every specialist on every request. Instead:
+
+1. **Match fan-out to query complexity:** a narrow tariff lookup dispatches one track, while a multi-jurisdiction audit fans out all three specialists (<WidgetRef kind="lines" fileId="research-coordinator.ts" startLine={2} endLine={3}>dynamic complexity triage</WidgetRef>).
+2. **Assign disjoint partitions and refine iteratively:** if synthesis (<WidgetRef kind="node" id="node_synthesizer">Synthesis & Gap Gate</WidgetRef>) uncovers missing topics, inspect the coordinator's decomposition first—narrow upstream scopes starve downstream synthesis even when subagent prompts look strong.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect <WidgetRef kind="step" stepIndex={1}>Step 2</WidgetRef> to see all three orchestration anti-patterns active together, then repair the graph settings or compare against <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>.

@@ -1,0 +1,249 @@
+# =============================================================================
+# Intercept — Single-VPS Production Container Topology
+# Spec #17 / ADR-0005 / ADR-0010
+#
+# Network isolation invariants:
+#   - `edge`: public-facing ingress (`caddy`) and outbound HTTPS egress (`app`, `worker`)
+#   - `internal` (`internal: true`): strictly isolated network for `postgres` and `tei`
+#     with ZERO internet egress and ZERO host-published ports (avoids Docker/UFW bypass
+#     and avoids colliding with any host listener on 127.0.0.1:5432).
+#   - Only `caddy` publishes ports 80/tcp, 443/tcp, and 443/udp.
+# =============================================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app-runtime-env: &app-runtime-env
+  NODE_ENV: production
+  APP_URL: ${APP_URL:?APP_URL is required}
+  DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+  TEI_URL: ${TEI_URL:-http://tei:80}
+  TEI_MODEL_ID: ${TEI_MODEL_ID:-Qwen/Qwen3-Embedding-0.6B}
+  RAG_CACHED_DOCS_DIR: ${RAG_CACHED_DOCS_DIR:-}
+  RAG_EXAM_GUIDE_DIR: ${RAG_EXAM_GUIDE_DIR:-}
+  WORKOS_API_KEY: ${WORKOS_API_KEY:?WORKOS_API_KEY is required}
+  WORKOS_CLIENT_ID: ${WORKOS_CLIENT_ID:?WORKOS_CLIENT_ID is required}
+  WORKOS_REDIRECT_URI: ${WORKOS_REDIRECT_URI:?WORKOS_REDIRECT_URI is required}
+  WORKOS_COOKIE_PASSWORD: ${WORKOS_COOKIE_PASSWORD:?WORKOS_COOKIE_PASSWORD is required}
+  WORKOS_COOKIE_MAX_AGE: ${WORKOS_COOKIE_MAX_AGE:-2592000}
+  WORKOS_COOKIE_SAMESITE: ${WORKOS_COOKIE_SAMESITE:-lax}
+  WORKOS_COOKIE_DOMAIN: ${WORKOS_COOKIE_DOMAIN:-}
+  LITHOSAI_BASE_URL: ${LITHOSAI_BASE_URL:-https://api.lithosai.cloud/v1}
+  LITHOSAI_API_KEY: ${LITHOSAI_API_KEY:?LITHOSAI_API_KEY is required}
+  LITHOSAI_MODEL: ${LITHOSAI_MODEL:-moonshotai/Kimi-K3.1-Pro-ultra}
+  PARALLEL_API_KEY: ${PARALLEL_API_KEY:?PARALLEL_API_KEY is required}
+  PARALLEL_BASE_URL: ${PARALLEL_BASE_URL:-https://api.parallel.ai}
+  GLOBAL_DAILY_AI_BUDGET_USD: ${GLOBAL_DAILY_AI_BUDGET_USD:-25}
+  LEARNER_TUTOR_BURST_LIMIT_5M: ${LEARNER_TUTOR_BURST_LIMIT_5M:-8}
+  LEARNER_TUTOR_DAILY_LIMIT: ${LEARNER_TUTOR_DAILY_LIMIT:-120}
+  LEARNER_PARALLEL_DAILY_LIMIT: ${LEARNER_PARALLEL_DAILY_LIMIT:-40}
+  LEARNER_EXTRACTION_DAILY_LIMIT: ${LEARNER_EXTRACTION_DAILY_LIMIT:-20}
+  LEARNER_STREAM_HEARTBEAT_SECONDS: ${LEARNER_STREAM_HEARTBEAT_SECONDS:-15}
+  LEARNER_STREAM_LEASE_TTL_SECONDS: ${LEARNER_STREAM_LEASE_TTL_SECONDS:-210}
+  UNAUTH_IP_RATE_LIMIT_PER_MINUTE: ${UNAUTH_IP_RATE_LIMIT_PER_MINUTE:-30}
+  UNAUTH_IP_LRU_MAX_ENTRIES: ${UNAUTH_IP_LRU_MAX_ENTRIES:-10000}
+  ADMIN_WORKOS_USER_IDS: ${ADMIN_WORKOS_USER_IDS:-}
+  OPS_HEALTH_TOKEN: ${OPS_HEALTH_TOKEN:-}
+  OPS_ALERT_WEBHOOK_URL: ${OPS_ALERT_WEBHOOK_URL:-}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  # Hard-disabled in production topology
+  ALLOW_E2E_AUTH_SEED: "false"
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+    depends_on:
+      app:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging: *default-logging
+
+  app:
+    image: intercept-app:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *app-runtime-env
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+    networks:
+      - edge
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 25s
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 3G
+    logging: *default-logging
+
+  worker:
+    image: intercept-app:${IMAGE_TAG:-local}
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *app-runtime-env
+      WORKER_HEARTBEAT_FILE: ${WORKER_HEARTBEAT_FILE:-/tmp/intercept-worker-heartbeat}
+    networks:
+      - edge
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const fs=require('node:fs');const p=process.env.WORKER_HEARTBEAT_FILE||'/tmp/intercept-worker-heartbeat';const raw=fs.readFileSync(p,'utf8').trim();const ts=/^\\d+$/.test(raw)?Number(raw):Date.parse(raw);const ageMs=Date.now()-ts;process.exit(Number.isFinite(ts)&&ts>0&&ageMs>=-5000&&ageMs<120000?0:1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # Exceeds boss.stop({ graceful: true, timeout: 25000 })
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 2G
+    logging: *default-logging
+
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    restart: unless-stopped
+    shm_size: 2g
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-intercept}
+      POSTGRES_USER: ${POSTGRES_USER:-intercept_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-intercept_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-${INTERCEPT_APP_DB_PASSWORD:?POSTGRES_APP_PASSWORD or INTERCEPT_APP_DB_PASSWORD is required}}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=2GB
+      - -c
+      - effective_cache_size=6GB
+      - -c
+      - work_mem=32MB
+      - -c
+      - maintenance_work_mem=1GB
+      - -c
+      - max_connections=100
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - log_min_duration_statement=1000
+    volumes:
+      # PostgreSQL 18 breaking change: mount /var/lib/postgresql (NEVER /var/lib/postgresql/data)
+      - postgres_data:/var/lib/postgresql
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      internal:
+        aliases:
+          - db
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'pg_isready -h 127.0.0.1 -U "${POSTGRES_USER:-intercept_migrator}" -d "${POSTGRES_DB:-intercept}"',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 8G
+    logging: *default-logging
+
+  tei:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10
+    restart: unless-stopped
+    command:
+      - --model-id
+      - Qwen/Qwen3-Embedding-0.6B
+      - --port
+      - "80"
+      - --max-batch-tokens
+      - "16384"
+    volumes:
+      - tei_cache:/data
+    networks:
+      - internal
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "if command -v curl >/dev/null 2>&1; then curl -fsS http://127.0.0.1:80/health; else bash -c 'exec 3<>/dev/tcp/127.0.0.1/80 && printf \"GET /health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3 && head -n 1 <&3 | grep -q 200'; fi",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 3G
+    logging: *default-logging
+
+networks:
+  edge:
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  tei_cache:

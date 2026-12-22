@@ -1,0 +1,143 @@
+name: Curriculum Primary-Source Drift Audit
+
+# =============================================================================
+# Intercept — Monthly Read-Only Primary-Source Drift & Runtime Note Aging Audit
+# Spec #17 / Ticket #40
+#
+# Checks all unique cited primary-source HTTP(S) URLs (HTTP liveness + ETag diff)
+# and flags Runtime Notes older than 90 days. Opens or updates ONE single
+# maintenance GitHub issue with public URLs/statuses/ETags/dates only.
+#
+# Strictly READ-ONLY on repository contents: zero automated curriculum edits,
+# zero commits/pushes, zero answer keys/rationales/misconceptions, zero VPS crawler.
+# =============================================================================
+
+on:
+  schedule:
+    - cron: "17 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: curriculum-drift-audit
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  DRIFT_ISSUE_TITLE: "Curriculum Primary-Source Drift Audit"
+  DRIFT_ISSUE_LABEL: "curriculum-drift"
+  DRIFT_ISSUE_MARKER: "<!-- intercept-curriculum-drift-audit -->"
+
+jobs:
+  drift-audit:
+    name: Monthly Primary-Source Drift & 90-Day Runtime Note Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm 12
+        uses: pnpm/action-setup@v4
+        with:
+          version: "12.30.1"
+
+      - name: Setup Node.js 26.15.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Locate existing maintenance issue and load prior ETag baseline
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const fs = require("node:fs");
+            const repo = process.env.GITHUB_REPOSITORY;
+            const title = process.env.DRIFT_ISSUE_TITLE;
+            const marker = process.env.DRIFT_ISSUE_MARKER;
+            const raw = execFileSync("gh", ["issue", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number,title,body"], { encoding: "utf8" });
+            const issues = JSON.parse(raw);
+            const match = issues.find((i) => (i.body || "").includes(marker) || i.title === title);
+            if (match) {
+              fs.writeFileSync("/tmp/drift-baseline.md", match.body || "", "utf8");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, `issue_number=${match.number}\n`);
+            } else {
+              fs.writeFileSync("/tmp/drift-baseline.md", "", "utf8");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "issue_number=\n");
+            }
+          '
+
+      - name: Restore prior ETag baseline cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/drift-baseline-cache.json
+          key: curriculum-drift-baseline-${{ github.run_id }}
+          restore-keys: |
+            curriculum-drift-baseline-
+
+      - name: Run read-only primary-source drift & Runtime Note aging audit
+        env:
+          EXISTING_ISSUE_NUMBER: ${{ steps.existing.outputs.issue_number }}
+        run: |
+          BASELINE_ARGS="--baseline-markdown /tmp/drift-baseline.md"
+          if [ -z "$EXISTING_ISSUE_NUMBER" ] && [ -f /tmp/drift-baseline-cache.json ]; then
+            BASELINE_ARGS="--baseline /tmp/drift-baseline-cache.json $BASELINE_ARGS"
+          fi
+          pnpm exec tsx --conditions=react-server scripts/ops/curriculum-drift-audit.ts \
+            $BASELINE_ARGS \
+            --out-json /tmp/drift-audit.json \
+            --out-md /tmp/drift-audit.md
+          cp /tmp/drift-audit.json /tmp/drift-baseline-cache.json
+
+      - name: Save ETag baseline cache
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/drift-baseline-cache.json
+          key: curriculum-drift-baseline-${{ github.run_id }}
+
+      - name: Create or update single maintenance GitHub issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXISTING_ISSUE_NUMBER: ${{ steps.existing.outputs.issue_number }}
+        run: |
+          HAS_FINDINGS=$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync("/tmp/drift-audit.json", "utf8")).hasFindings ? "true" : "false")')
+          gh label create "$DRIFT_ISSUE_LABEL" \
+            --repo "$GITHUB_REPOSITORY" \
+            --description "Monthly primary-source drift and Runtime Note aging audit" \
+            --color "fbca04" \
+            --force
+          if [ -n "$EXISTING_ISSUE_NUMBER" ]; then
+            gh issue edit "$EXISTING_ISSUE_NUMBER" \
+              --repo "$GITHUB_REPOSITORY" \
+              --body-file /tmp/drift-audit.md \
+              --add-label "$DRIFT_ISSUE_LABEL"
+          elif [ "$HAS_FINDINGS" = "true" ]; then
+            gh issue create \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$DRIFT_ISSUE_TITLE" \
+              --label "$DRIFT_ISSUE_LABEL" \
+              --body-file /tmp/drift-audit.md
+          else
+            echo "No drift or aging findings and no existing open tracking issue."
+          fi
+
+      - name: Upload drift audit report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: curriculum-drift-audit-report
+          path: |
+            /tmp/drift-audit.json
+            /tmp/drift-audit.md
+          retention-days: 90

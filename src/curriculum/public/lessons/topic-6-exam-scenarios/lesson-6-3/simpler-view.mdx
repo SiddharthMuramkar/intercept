@@ -1,0 +1,15 @@
+## Everyday Analogy: An Investigative Newsroom
+
+Think of a multi-agent research system like an editor running a newsroom desk:
+
+- **The editor (coordinator)** splits a broad story into non-overlapping beats, assigns only the reporters actually needed, and checks what is still missing.
+- **Each reporter (subagent)** walks into a clean desk with **zero memory** of the editor's earlier chats—so the assignment memo must include every needed ID, URL, and date explicitly.
+- **Parallel calls** send both reporters out at the same time instead of waiting for reporter #1 to finish before waking reporter #2.
+- **Honest gap notes** tell readers *"regulatory filing archive timed out; figures cover public policy statements only"* instead of pretending nothing existed or scrapping the whole article.
+
+## Quick Synthesis Checklist
+
+1. **List `"Task"` in coordinator `allowedTools`** and launch independent subagents in one parallel turn.
+2. **Pass explicit structured facts, URLs, and dates**—subagents never inherit history automatically.
+3. **Propagate structured errors + coverage gaps**; never hide timeouts as empty results or kill healthy branches.
+4. **Preserve dates and conflicting credible figures** side by side in established vs. contested sections.

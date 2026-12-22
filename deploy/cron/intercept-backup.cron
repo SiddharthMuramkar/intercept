@@ -1,0 +1,18 @@
+# =============================================================================
+# Intercept — Cron Alternative for VPS-Local PostgreSQL 18 Backups & Drills
+# Install at: /etc/cron.d/intercept-backup (chmod 644, owned by root:root)
+# Use EITHER systemd timers (deploy/systemd/) OR this cron file, not both.
+#
+# Single-host loss caveat (ADR-0005):
+#   Backups are stored locally on the VPS in /var/backups/intercept (outside
+#   Docker volumes). They protect against accidental drops/bad migrations,
+#   NOT total VPS or disk failure.
+# =============================================================================
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Nightly backup at 03:15 UTC
+15 3 * * * root BACKUP_DIR=/var/backups/intercept BACKUP_RETENTION_DAYS=14 COMPOSE_FILE=/opt/intercept/docker-compose.yml COMPOSE_ENV_FILE=/opt/intercept/.env /opt/intercept/scripts/ops/backup-postgres.sh >> /var/log/intercept-backup.log 2>&1
+
+# Monthly disposable-container restore drill on the 1st at 04:30 UTC
+30 4 1 * * root BACKUP_DIR=/var/backups/intercept /opt/intercept/scripts/ops/restore-drill.sh --backup-dir /var/backups/intercept >> /var/log/intercept-restore-drill.log 2>&1

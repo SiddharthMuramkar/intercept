@@ -1,0 +1,27 @@
+## Deterministic Workflow Gates & Human Handoffs
+
+Whenever a business rule requires **100% compliance**—identity verification before billing writes, single-transaction refund limits, or mandatory escalation—system prompt warnings are never enough.
+
+### 1. Programmatic Prerequisite Gates Over Prompt Wording
+
+Prompt instructions (*"CRITICAL: Never issue a refund before verifying identity"*) carry a non-zero failure rate under adversarial input or long conversations. Enforce prerequisites with a **programmatic state gate** (<WidgetRef kind="node" id="node_prereq_gate">Prerequisite Gate</WidgetRef> and <WidgetRef kind="lines" fileId="workflow-gates.ts" startLine={1} endLine={5}>checkRefundPrerequisite</WidgetRef>) backed by explicit deny rules (<WidgetRef kind="node" id="node_deny_backstop">Deny Rule Backstop</WidgetRef>).
+
+### 2. Avoid the `allowedTools` Misconception
+
+Listing `allowedTools: ["Read", "get_customer"]` **auto-approves** those tools—it does **not** remove or block unlisted tools like `issue_customer_refund`. Pair `disallowedTools` (or settings deny rules) with `permissionMode: "dontAsk"` whenever a tool must be strictly unreachable.
+
+### 3. Multi-Concern Request Decomposition
+
+When a single customer ticket combines a duplicate charge and a damaged-shipment refund (<WidgetRef kind="node" id="node_request">Multi-Concern Request</WidgetRef>):
+
+1. Decompose into separate concern records sharing verified customer identity.
+2. Investigate independent concerns concurrently (resolving the local one without stalling on the escalated one).
+3. Synthesize one coherent response stating what was completed and what escalated.
+
+### 4. Structured Human Escalation Payloads
+
+Human support agents **cannot see the agent's transcript**. Populate a structured handoff object (<WidgetRef kind="node" id="node_handoff_stop">Structured Human Handoff</WidgetRef> and <WidgetRef kind="lines" fileId="workflow-gates.ts" startLine={6} endLine={10}>humanHandoff</WidgetRef>) containing: `handoffReason`, `verified` status, per-concern summaries, `rootCause`, `attemptedActions`, and `recommendedAction`.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect why <WidgetRef kind="step" stepIndex={1}>Step 2</WidgetRef> permits an unverified $750 refund, then repair all four invariants before comparing with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>.

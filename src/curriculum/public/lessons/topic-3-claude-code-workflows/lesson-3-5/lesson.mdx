@@ -1,0 +1,20 @@
+## Iterative Refinement Techniques & Deterministic Quality Loops
+
+Getting reliable output from Claude Code rarely comes from repeating vague prose. Instead, pair four **high-signal feedback patterns** with deterministic enforcement hooks (<WidgetRef kind="lines" fileId="tdd-loop-hooks.json" startLine={1} endLine={9}>tdd-loop-hooks.json</WidgetRef>)—reusing the shared **Hook Lifecycle Sandbox** from Topic 1.
+
+### 1. Four High-Leverage Refinement Patterns
+
+1. **Concrete I/O examples:** Give 2–3 exact input/output pairs—including edge cases (empty inputs, rounding boundaries, unicode)—instead of long abstract specs.
+2. **Test-driven refinement:** Write or approve failing tests first, then iterate directly against concrete failure output.
+3. **Interview pattern:** When requirements have hidden edge cases, instruct Claude to interview you about failure modes and trade-offs *before* modifying files.
+4. **Batched vs. sequential feedback:** Batch *interacting* issues (type changes affecting callers and specs) in one turn so Claude fixes them coherently; feed *independent* unrelated bugs one at a time.
+
+### 2. Locking Down the Loop With Hooks
+
+- Move hard rules (such as blocking `git commit --no-verify`) into <WidgetRef kind="node" id="node_pre_tool_use">PreToolUse Gate</WidgetRef> and <WidgetRef kind="node" id="node_deny_rules">Settings Deny Backstop</WidgetRef>—not advisory `CLAUDE.md` reminders.
+- Use <WidgetRef kind="node" id="node_post_tool_use">PostToolUse Normalizer</WidgetRef> to distill noisy raw test logs into compact structured summaries.
+- Always guard <WidgetRef kind="node" id="node_stop_hook">Stop Verification Hook</WidgetRef> with `stop_hook_active` so automated test loops cannot spin forever.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> to observe the probabilistic bypass, then repair enforcement layer, stage, decision, deny backstop, and output normalization (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

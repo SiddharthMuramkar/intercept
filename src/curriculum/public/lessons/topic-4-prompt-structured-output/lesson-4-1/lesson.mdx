@@ -1,0 +1,22 @@
+## Why "Be Conservative" Fails in Production
+
+Asking Claude to *"be conservative"* or *"only report high-confidence findings"* gives the model no testable decision boundary. False positives still slip through, and once a single noisy category (such as stylistic comment feedback) floods pull requests, developers start **ignoring accurate security and bug alerts too**.
+
+### 1. Write Categorical Report-vs-Skip Rules
+
+Use structured XML delimiters (<WidgetRef kind="lines" fileId="review-policy.xml" startLine={1} endLine={6}>review-policy.xml</WidgetRef>) to separate what must be flagged from what must be ignored (<WidgetRef kind="node" id="node_criteria_rules">Report / Skip Rules</WidgetRef>):
+
+- **Report:** Runtime crashes, data corruption, missing auth checks, or doc comments whose claimed behavior contradicts executable code.
+- **Skip:** Local variable naming, formatting preferences already enforced by linters, and unrequested refactors.
+
+### 2. Temporarily Disable High-False-Positive Categories
+
+When one review category generates disproportionate noise (<WidgetRef kind="node" id="node_category_filter">Category Gate</WidgetRef>), **temporarily disable that category** while tuning its rules offline against golden eval cases. Preserving developer trust in high-precision categories beats shipping half-tuned checks.
+
+### 3. Anchor Severity Tiers With Concrete Code
+
+Abstract labels like *"Critical = serious bug"* drift across runs. Attach concrete code-level examples inside `<severity_examples>` (<WidgetRef kind="node" id="node_severity_matrix">Severity Anchors</WidgetRef>) so the same unguarded null dereference or missing rollback earns the same severity consistently.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, step through <WidgetRef kind="step" stepIndex={0}>Step 1</WidgetRef> to <WidgetRef kind="step" stepIndex={3}>Step 4</WidgetRef>, and enable all three precision controls (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

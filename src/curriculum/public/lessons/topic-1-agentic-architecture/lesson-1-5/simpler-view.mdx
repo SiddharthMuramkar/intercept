@@ -1,0 +1,9 @@
+## The Simple Version
+
+Hooks let your code run at three exact moments around every tool call:
+
+1. **`PreToolUse` (the bouncer).** Stops bad calls **before** they happen. If two hooks disagree, the strictest one wins (`deny` beats `defer`, `ask`, and `allow`), and exit code `2` always blocks.
+2. **`PostToolUse` (the translator).** Runs **after** the tool already finished. It cannot undo an action—it cleans up messy formats (like raw Unix timestamps) before Claude reads them.
+3. **`Stop` (the notebook).** Saves session state when the turn finishes cleanly.
+
+Remember: `exit 1` with broken JSON lets the call slip through unless `onFailure: "block"` is set, and `updatedInput` replaces the *whole* input object.

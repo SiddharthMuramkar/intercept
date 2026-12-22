@@ -1,0 +1,7 @@
+## The Simple Version
+
+1. **Show, don't vaguely tell:** 2–3 concrete input/output examples beat a paragraph of abstract adjectives.
+2. **Tests beat guesses:** Hand Claude failing tests upfront and let each pass fix real errors.
+3. **Ask first on fuzzy specs:** Use the interview pattern to uncover edge cases before coding starts.
+4. **Batch coupled fixes:** Fix interacting bugs together in one detailed turn; fix unrelated bugs separately.
+5. **Enforce with hooks:** Put hard rules like "no `--no-verify`" in `PreToolUse` + `settings.json` deny, and check `stop_hook_active` inside `Stop` hooks.

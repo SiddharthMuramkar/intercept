@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule Intercept Nightly VPS-Local PostgreSQL 18 Backup (03:15 UTC)
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+Unit=intercept-backup.service
+
+[Install]
+WantedBy=timers.target

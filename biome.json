@@ -1,0 +1,146 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": [
+      "**",
+      "!!**/.next",
+      "!!**/node_modules",
+      "!!**/dist",
+      "!!**/drizzle",
+      "!!**/playwright-report",
+      "!!**/test-results",
+      "!!**/skills-lock.json",
+      "!!**/.agents",
+      "!!**/.claude",
+      "!!**/*.md",
+      "!!pnpm-workspace.yaml",
+      "!!pnpm-lock.yaml"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/core/**/*.ts", "src/core/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/*"],
+                    "message": "src/core/ must remain framework-free; depend on port interfaces instead of Next.js."
+                  },
+                  {
+                    "group": ["@workos-inc/*"],
+                    "message": "src/core/ must remain framework-free; use AuthPort instead of WorkOS SDK directly."
+                  },
+                  {
+                    "group": ["drizzle-orm", "drizzle-orm/*", "pg", "pg-boss"],
+                    "message": "src/core/ must remain persistence-agnostic; keep SQL/Drizzle/pg-boss adapters under src/db/ or src/worker/."
+                  },
+                  {
+                    "group": ["react", "react-dom", "react-dom/*", "server-only"],
+                    "message": "src/core/ must remain framework-free; do not import React or Next server-only guards."
+                  },
+                  {
+                    "group": [
+                      "@/curriculum/keys/*",
+                      "@/curriculum/keys-loader",
+                      "**/curriculum/keys/**"
+                    ],
+                    "message": "Server-only answer keys cannot be imported from src/core/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/widgets/**/*.ts", "src/widgets/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/curriculum/schema",
+                      "**/curriculum/schema*",
+                      "@/curriculum/keys/*",
+                      "@/curriculum/keys-loader",
+                      "**/curriculum/keys/**",
+                      "../keys/**",
+                      "../../keys/**",
+                      "../../../keys/**"
+                    ],
+                    "message": "Layer 1 key-isolation guard (ADR-0006): widgets must never import answer keys or curriculum/schema."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/components/**/*.ts",
+        "src/components/**/*.tsx",
+        "src/curriculum/public/**/*.ts",
+        "src/curriculum/public/**/*.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/curriculum/keys/*",
+                      "@/curriculum/keys-loader",
+                      "**/curriculum/keys/**",
+                      "../keys/**",
+                      "../../keys/**",
+                      "../../../keys/**"
+                    ],
+                    "message": "Layer 1 key-isolation guard (ADR-0006): client/widget/public modules must NEVER import server-only answer keys."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

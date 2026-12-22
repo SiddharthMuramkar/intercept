@@ -1,0 +1,27 @@
+## CLAUDE.md Hierarchy, Settings Precedence & the v1.2 Enforcement Triad
+
+Claude Code merges instruction files and settings across **five scopes** (<WidgetRef kind="node" id="node_managed">Managed Policy</WidgetRef> down to <WidgetRef kind="node" id="node_user">User Scope</WidgetRef>). Choosing the wrong scope or the wrong enforcement mechanism is one of the highest-yield traps in Exam Domain 3.
+
+### 1. Memory Files vs. Settings Precedence
+
+- **Project VCS (<WidgetRef kind="node" id="node_project">Shared Project</WidgetRef>):** Share team standards in `./CLAUDE.md`, `.claude/CLAUDE.md`, or `.claude/rules/`. Audit what actually loaded with `/memory`.
+- **User Scope (<WidgetRef kind="node" id="node_user">User Scope</WidgetRef>):** `~/.claude/CLAUDE.md` is personal and outside version control. Teammates never receive it.
+- **Local Overrides (<WidgetRef kind="node" id="node_local">Project Local</WidgetRef>):** Gitignored `CLAUDE.local.md` and `.claude/settings.local.json` stay personal to one checkout.
+- **CLI Override (<WidgetRef kind="node" id="node_cli">CLI --settings</WidgetRef>):** Applies for a single session below managed policy.
+- **Separate File Trap:** `~/.claude.json` stores account state, workspace trust, and MCP entries—never `permissions` or `hooks`. Always place those in `settings.json` (<WidgetRef kind="lines" fileId="settings.json" startLine={1} endLine={9}>settings.json</WidgetRef>).
+
+### 2. The CCAR-F v1.2 Enforcement Triad
+
+| Requirement | Correct Layer | Why |
+| :--- | :--- | :--- |
+| Coding style or naming preference | `CLAUDE.md` | Advisory context loaded as user guidance; flexible when judgment is needed. |
+| Hard prohibition (`aws *`, `.env` reads) | `settings.json` `permissions.deny` | Evaluated `deny > ask > allow` across all scopes; broad `deny` beats narrow `allow`. |
+| Action that **must execute every time** | Claude Code Hook | Runs deterministically outside model discretion on lifecycle events. |
+
+### 3. Modular `@import` Reality Check
+
+`@docs/testing-standards.md` (<WidgetRef kind="lines" fileId="CLAUDE.md" startLine={1} endLine={4}>CLAUDE.md</WidgetRef>) improves file organization, **not lazy token loading**. Imports expand eagerly at session start (up to 4 hops). For conditional loading, move file-type rules into `.claude/rules/` with `paths:` globs (Lesson 3.3).
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect the effective permission readout for `Bash(aws s3 ls)`, and repair all five hierarchy and enforcement checks (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

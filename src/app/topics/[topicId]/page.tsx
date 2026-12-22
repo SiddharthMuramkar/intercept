@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { computeRoadmapOverview, getRoadmapTopicById } from "@/core/roadmap/topics";
 import { getDb } from "@/db/client";
+import { getSyncedTopicLessonCatalog } from "@/db/repositories/curriculum-catalog";
 import { getLearnerLessonProgress } from "@/db/repositories/learner-progress";
 import { resolveVerifiedLearner } from "@/lib/auth/resolve-learner";
 import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
@@ -35,6 +36,7 @@ export default async function TopicDetailPage({ params }: TopicPageProps) {
   }
 
   const progress = await getLearnerLessonProgress(db, resolved.learner.learnerId);
+  const syncedCatalog = await getSyncedTopicLessonCatalog(db, topic.topicId);
   const overview = computeRoadmapOverview(progress);
   const topicSummary = overview.topics.find((entry) => entry.topic.topicId === topic.topicId);
 
@@ -79,9 +81,11 @@ export default async function TopicDetailPage({ params }: TopicPageProps) {
         <ol className="space-y-3" data-testid="topic-lesson-list">
           {topic.lessons.map((lesson) => {
             const status = topicSummary?.lessonStatuses[lesson.lessonId] ?? "not_started";
+            const synced = syncedCatalog.get(lesson.lessonId);
             return (
               <li
                 key={lesson.lessonId}
+                data-testid={`topic-lesson-${lesson.lessonId}`}
                 className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="space-y-1.5 min-w-0">
@@ -94,6 +98,14 @@ export default async function TopicDetailPage({ params }: TopicPageProps) {
                     <span className="font-metrics rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-terminal)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)]">
                       Widget: {lesson.widgetEngineId}
                     </span>
+                    {synced?.status === "verified" ? (
+                      <span
+                        data-testid={`lesson-verified-badge-${lesson.lessonId}`}
+                        className="font-metrics rounded-[var(--radius-sm)] border border-[var(--status-emerald)]/40 bg-[var(--bg-terminal)] px-2 py-0.5 text-[11px] text-[var(--status-emerald)]"
+                      >
+                        Verified · {synced.verifiedTestItemCount} Test items
+                      </span>
+                    ) : null}
                     {lesson.isNewInV12 ? (
                       <span className="font-metrics rounded-[var(--radius-sm)] border border-[var(--status-teal)]/40 bg-[var(--bg-terminal)] px-2 py-0.5 text-[11px] text-[var(--status-teal)]">
                         v1.2 addition

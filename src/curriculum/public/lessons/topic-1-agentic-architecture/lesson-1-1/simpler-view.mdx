@@ -1,0 +1,20 @@
+## Everyday Analogy: The Runway Signal Light
+
+Imagine an air-traffic controller coordinating ground crews around a gate. Pilots often talk over the radio while still requesting fuel trucks or baggage carts.
+
+- **Wrong rule:** Clearing the plane for takeoff the moment the pilot says *any* words on the radio (checking for assistant text) or assuming every flight takes exactly three ground-crew visits (fixed iteration count).
+- **Right rule:** Checking the **cockpit's official clearance status indicator** (`response.stop_reason`).
+  - When the light reads **`tool_use`**, ground crews run every requested task and return **all signed manifests together in one folder** (one `user` turn containing all `tool_result` blocks).
+  - When the light switches to **`end_turn`**, the task is genuinely complete.
+
+## Step-by-Step Checklist
+
+1. **Send the conversation + tools** to Claude.
+2. **Read `response.stop_reason`**—ignore whether the assistant also included polite text explaining what it is about to do.
+3. **If `stop_reason === "tool_use"`:**
+   - Save Claude's full assistant message into conversation history.
+   - Run every requested tool.
+   - Put **all** `tool_result` blocks first inside **one** `user` message and loop again.
+4. **If `stop_reason === "max_tokens"`:** Never execute a cut-off tool call; drop the incomplete turn and retry cleanly.
+5. **If `stop_reason === "end_turn"`:** Stop the loop and return Claude's final answer.
+6. **Keep `MAX_SAFETY_TURNS` high** purely as an emergency brake, never as your normal finish line.

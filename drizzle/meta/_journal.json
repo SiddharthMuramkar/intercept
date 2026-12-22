@@ -22,6 +22,20 @@
       "when": 1797903100510,
       "tag": "0002_rls_and_bootstrap_fn",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797904398902,
+      "tag": "0003_curriculum_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797904402694,
+      "tag": "0004_curriculum_catalog_grants",
+      "breakpoints": true
     }
   ]
 }

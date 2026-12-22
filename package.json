@@ -17,6 +17,8 @@
     "format": "biome format --write .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
+    "curriculum:verify": "tsx --conditions=react-server src/curriculum/cli/verify.ts",
+    "curriculum:sync": "tsx --conditions=react-server src/db/cli/sync-curriculum.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"

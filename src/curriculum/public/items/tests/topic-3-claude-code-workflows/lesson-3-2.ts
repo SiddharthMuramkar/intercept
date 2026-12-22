@@ -35,7 +35,7 @@ export const publicItems: readonly AssessmentItemPublic[] = [
     },
     stem: "Which frontmatter update keeps verbose diff output out of the main thread while pre-approving only read-only inspection tools?",
     options: {
-      A: "Add `context: fork`, `allowed-tools: Read, Grep, Glob`, and `argument-hint: [base-ref]` so execution runs isolated in a fresh subagent.",
+      A: "Add `context: fork`, `allowed-tools: Read, Grep, Glob`, and `argument-hint: [base-ref]` to isolate execution.",
       B: "Add `inline-history: false` and `sandbox-output: quiet` so Claude strips tool responses from the parent transcript automatically.",
       C: "Move the instructions into root CLAUDE.md and ask Claude to summarize its own diff tightly after reading every protobuf file.",
       D: "Set `user-invocable: false` alone so the verbose output stops appearing inside the developer's interactive slash-command menu.",

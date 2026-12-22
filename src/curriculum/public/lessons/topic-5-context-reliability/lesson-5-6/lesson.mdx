@@ -1,0 +1,29 @@
+## Stopping Provenance Loss Across Multi-Stage Synthesis
+
+When research summaries pass through multiple summarization hops, free-form prose silently strips source URLs, document titles, dates, and methodological qualifiers. By the final draft, readers cannot tell which facts came from primary filings or whether two credible sources disagreed.
+
+### 1. Carry Structured Claim-Source Mappings End to End
+
+Require subagents to emit structured records binding every claim to its source URL, document name, relevant excerpt, and methodological context (<WidgetRef kind="node" id="node_provenance_ledger">Claim-Source Ledger</WidgetRef>, <WidgetRef kind="lines" fileId="synthesis-ledger.ts" startLine={1} endLine={6}>synthesis-ledger.ts</WidgetRef>). Downstream synthesis agents merge and preserve those mappings rather than flattening everything into anonymous prose.
+
+### 2. Require Publication & Collection Dates
+
+Two figures from different years are often a **temporal shift**, not a contradiction (`11.4%` in Q1 2025 vs. `16.8%` in Q3 2026 after battery additions). Mandate **publication or data-collection dates** in every structured subagent output so coordinators distinguish stale snapshots from genuine conflicts.
+
+### 3. Annotate Credible Conflicts Explicitly
+
+When credible sources genuinely disagree (`42.1 GW` vs. `38.7 GW` peak capacity for 2027), never silently pick one value or average them together. Keep **both figures annotated with source attribution and methodology**, and structure final reports with explicit **well-established vs. contested** sections so decision-makers see where uncertainty remains.
+
+### 4. Match Synthesis Output Format to Content Type
+
+Avoid forcing heterogeneous research into one uniform prose dump (<WidgetRef kind="node" id="node_coverage_report">Coverage Gap Report</WidgetRef>):
+
+- **Financial / quantitative comparisons** → tables
+- **News / chronological narratives** → prose
+- **Technical specifications / requirements** → structured lists
+
+See the dated <WidgetRef kind="node" id="node_runtime_notes">Runtime Notes</WidgetRef> below for live Citations API behavior (including its incompatibility with strict JSON schema output).
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> at <WidgetRef kind="step" stepIndex={0}>Claim 1</WidgetRef> to see conflicting capacity forecasts collapse without dates or citations, then restore all four provenance safeguards (or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

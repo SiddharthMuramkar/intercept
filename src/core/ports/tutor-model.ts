@@ -40,6 +40,11 @@ export interface TutorCompletionRequest {
     };
   };
   signal?: AbortSignal;
+  /** Local observability metadata — strictly never serialized onto outbound wire payloads. */
+  telemetry?: {
+    purpose?: "tutor_turn" | "tutor_tool_step" | "session_extraction" | "billing_probe";
+    turnIndex?: number | null;
+  };
 }
 
 export interface TutorUsage {

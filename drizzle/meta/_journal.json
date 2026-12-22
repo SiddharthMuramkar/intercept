@@ -134,6 +134,20 @@
       "when": 1797914741684,
       "tag": "0018_quotas_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797915634894,
+      "tag": "0019_observability_telemetry",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797915635629,
+      "tag": "0020_observability_grants",
+      "breakpoints": true
     }
   ]
 }

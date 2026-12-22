@@ -9,6 +9,11 @@ import type { EmbeddingPort } from "@/core/ports/embedding";
 import type { TutorModelPort } from "@/core/ports/tutor-model";
 import type { QuotaConfig } from "@/core/quotas/types";
 import type { AppDb } from "@/db/client";
+import {
+  type RollupAndPruneResult,
+  runTelemetryRollupAndPrune,
+  upsertServiceHeartbeat,
+} from "@/db/repositories/observability";
 import { createPostgresTutorRepository } from "@/db/repositories/tutor-sessions";
 import { withLearnerTx } from "@/db/rls";
 import { tutorMessages, tutorSessions } from "@/db/schema";
@@ -19,7 +24,9 @@ import {
   enqueueSessionExtractionTx,
   ensureWorkerQueues,
   IDLE_SWEEP_QUEUE,
+  OPS_ALERT_SWEEP_QUEUE,
   REASONING_PRUNE_QUEUE,
+  TELEMETRY_ROLLUP_QUEUE,
 } from "./queues";
 
 export interface MemoryWorkerLogger {
@@ -42,6 +49,8 @@ export interface StartMemoryWorkerOptions {
   readonly extractionRetryDelaySeconds?: number;
   readonly registerSchedules?: boolean;
   readonly quotaConfig?: QuotaConfig;
+  readonly heartbeatIntervalMs?: number;
+  readonly runAlertSweep?: () => Promise<unknown>;
 }
 
 export interface MemoryWorkerHandle {
@@ -54,6 +63,7 @@ export interface MemoryWorkerHandle {
     readonly learners: number;
     readonly prunedSessions: number;
   }>;
+  readonly runTelemetryRollup: () => Promise<RollupAndPruneResult>;
   readonly stop: () => Promise<void>;
 }
 
@@ -103,6 +113,24 @@ export async function startMemoryWorker(
     extractionRetryLimit: retryLimit,
     extractionRetryDelaySeconds: options.extractionRetryDelaySeconds,
   });
+
+  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
+  const writeHeartbeat = async () => {
+    try {
+      await upsertServiceHeartbeat(options.db, "worker", clock.now(), {
+        instanceName: "intercept-memory-worker",
+      });
+    } catch (error) {
+      logger.warn("Failed to update worker heartbeat", {
+        err: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+  await writeHeartbeat();
+  const heartbeatTimer = setInterval(() => {
+    void writeHeartbeat();
+  }, heartbeatIntervalMs);
+  heartbeatTimer.unref?.();
 
   const tutorRepo = createPostgresTutorRepository(options.db);
 
@@ -268,6 +296,19 @@ export async function startMemoryWorker(
     },
   );
 
+  const runTelemetryRollup = async () => {
+    const result = await runTelemetryRollupAndPrune(options.db, {
+      now: clock.now(),
+      retentionDays: 90,
+    });
+    logger.info("Nightly AI telemetry rollup and 90-day prune complete", {
+      rolledUpGroups: result.rolledUpGroups,
+      prunedRows: result.prunedRows,
+      cutoffIso: result.cutoffIso,
+    });
+    return result;
+  };
+
   await boss.work(
     REASONING_PRUNE_QUEUE,
     {
@@ -280,16 +321,49 @@ export async function startMemoryWorker(
     },
   );
 
+  await boss.work(
+    TELEMETRY_ROLLUP_QUEUE,
+    {
+      batchSize: 1,
+      localConcurrency: 1,
+      pollingIntervalSeconds: Math.max(pollingIntervalSeconds, 5),
+    },
+    async () => {
+      await runTelemetryRollup();
+    },
+  );
+
+  if (options.runAlertSweep) {
+    const alertSweep = options.runAlertSweep;
+    await boss.work(
+      OPS_ALERT_SWEEP_QUEUE,
+      {
+        batchSize: 1,
+        localConcurrency: 1,
+        pollingIntervalSeconds: Math.max(pollingIntervalSeconds, 5),
+      },
+      async () => {
+        await alertSweep();
+      },
+    );
+  }
+
   if (options.registerSchedules !== false) {
     await boss.schedule(IDLE_SWEEP_QUEUE, "*/2 * * * *", {}, { tz: "UTC" });
     await boss.schedule(REASONING_PRUNE_QUEUE, "15 * * * *", {}, { tz: "UTC" });
+    await boss.schedule(TELEMETRY_ROLLUP_QUEUE, "15 0 * * *", {}, { tz: "UTC" });
+    if (options.runAlertSweep) {
+      await boss.schedule(OPS_ALERT_SWEEP_QUEUE, "*/1 * * * *", {}, { tz: "UTC" });
+    }
   }
 
   return {
     boss,
     runIdleSessionSweep,
     runReasoningPruneSweep,
+    runTelemetryRollup,
     stop: async () => {
+      clearInterval(heartbeatTimer);
       await boss.stop({ graceful: true, timeout: 25_000 });
     },
   };

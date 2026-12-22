@@ -8,6 +8,8 @@ export const EXTRACTION_QUEUE = "learner-session-extract" as const;
 export const EXTRACTION_DLQ = "learner-session-extract-dlq" as const;
 export const IDLE_SWEEP_QUEUE = "tutor-idle-session-sweep" as const;
 export const REASONING_PRUNE_QUEUE = "tutor-reasoning-prune" as const;
+export const TELEMETRY_ROLLUP_QUEUE = "ai-telemetry-daily-rollup" as const;
+export const OPS_ALERT_SWEEP_QUEUE = "ops-alert-sweep" as const;
 
 export const EXTRACTION_REASONS = [
   "lesson_switch",
@@ -101,5 +103,18 @@ export async function ensureWorkerQueues(
     policy: "exclusive",
     retryLimit: 1,
     expireInSeconds: 300,
+  });
+
+  await boss.createQueue(TELEMETRY_ROLLUP_QUEUE, {
+    policy: "exclusive",
+    retryLimit: 2,
+    retryDelay: 30,
+    expireInSeconds: 600,
+  });
+
+  await boss.createQueue(OPS_ALERT_SWEEP_QUEUE, {
+    policy: "exclusive",
+    retryLimit: 0,
+    expireInSeconds: 60,
   });
 }

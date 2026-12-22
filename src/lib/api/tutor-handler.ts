@@ -81,6 +81,7 @@ export interface TutorHandlerDeps {
   readonly maxCompletionTokens?: number;
   readonly enqueueExtraction?: SessionExtractionEnqueueHook;
   readonly quotaConfig?: QuotaConfig;
+  readonly onAlertCheckNeeded?: () => Promise<void> | void;
 }
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -212,6 +213,7 @@ function buildService(
             errorCode: err.errorCode,
             now: clock.now(),
           });
+          await Promise.resolve(deps.onAlertCheckNeeded?.()).catch(() => undefined);
         }
       : undefined,
   });

@@ -11,8 +11,11 @@ import { checkUnauthIpThrottle } from "@/lib/quotas/proxy-throttle";
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
-  // Health liveness/deep probes ALWAYS bypass session enforcement and IP throttling.
-  if (isHealthCheckPath(pathname)) {
+  // Public liveness and Bearer-authenticated deep health probes bypass session enforcement
+  // and IP throttling. Cookie-authenticated /api/health/deep still skips IP throttling while
+  // passing through AuthKit so `withAuth()` works for WorkOS operator sessions.
+  const isHealth = isHealthCheckPath(pathname);
+  if (pathname === "/api/health" || (isHealth && request.headers.has("authorization"))) {
     return NextResponse.next();
   }
 
@@ -39,13 +42,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   // Throttle public auth endpoints & unauthenticated requests lacking a WorkOS session cookie.
   if (isPublicPath(pathname)) {
-    const throttled = checkUnauthIpThrottle(request);
-    if (throttled) return throttled;
+    if (!isHealth) {
+      const throttled = checkUnauthIpThrottle(request);
+      if (throttled) return throttled;
+    }
     return NextResponse.next();
   }
 
   const hasWorkosCookie = request.cookies.has("wos-session");
-  if (!hasWorkosCookie) {
+  if (!hasWorkosCookie && !isHealth) {
     const throttled = checkUnauthIpThrottle(request);
     if (throttled) return throttled;
   }
@@ -56,7 +61,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   });
 
   // Also throttle invalid/expired/forged session cookies that resolve to no user.
-  if (!session.user && hasWorkosCookie) {
+  if (!session.user && hasWorkosCookie && !isHealth) {
     const throttled = checkUnauthIpThrottle(request);
     if (throttled) return throttled;
   }

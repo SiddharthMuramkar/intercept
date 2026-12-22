@@ -10,6 +10,7 @@
  */
 
 import OpenAI from "openai";
+import type { AiCallOutcome, AiCallTelemetryRecordInput } from "@/core/observability/types";
 import type {
   TutorCompletionRequest,
   TutorCompletionResult,
@@ -20,6 +21,7 @@ import type {
   TutorWireMessage,
 } from "@/core/ports/tutor-model";
 import {
+  computeLithosAiCostMicroUsd,
   LITHOSAI_BASE_URL,
   LITHOSAI_MAX_PRE_FIRST_CHUNK_RETRIES,
   LITHOSAI_MIN_MAX_COMPLETION_TOKENS,
@@ -44,6 +46,8 @@ export interface LithosAiAdapterOptions {
   readonly timeoutMs?: number;
   readonly maxPreFirstChunkRetries?: number;
   readonly onRetry?: (info: LithosAiRetryInfo) => void;
+  /** Invoked once per individual HTTP attempt (including retries, failures, and aborts). */
+  readonly onCallComplete?: (event: AiCallTelemetryRecordInput) => void | Promise<void>;
   /** Injectable fetch for unit/contract testing without global monkey-patching. */
   readonly fetch?: typeof globalThis.fetch;
 }
@@ -321,12 +325,27 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
 
+  const emitTelemetry = async (event: AiCallTelemetryRecordInput): Promise<void> => {
+    if (!options.onCallComplete) return;
+    try {
+      await options.onCallComplete(event);
+    } catch {
+      // Telemetry failures never interrupt or alter live AI calls.
+    }
+  };
+
   return {
     async *streamCompletion(request: TutorCompletionRequest): AsyncIterable<TutorStreamEvent> {
       const payload = buildWhitelistedPayload(model, request, true);
+      const telemetryPurpose = request.telemetry?.purpose ?? "tutor_turn";
+      const telemetryTurnIndex = request.telemetry?.turnIndex ?? null;
       let attempt = 0;
 
       while (true) {
+        const attemptNumber = attempt + 1;
+        const attemptStartedAt = performance.now();
+        let ttfbMs: number | null = null;
+        let httpStatus: number | null = null;
         let emittedAnyEvent = false;
         let thinkingStarted = false;
         let reasoningBuffer = "";
@@ -336,12 +355,18 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
         const toolMap = new Map<number, ToolCallAccumulator>();
 
         try {
-          const stream = (await client.chat.completions.create(
-            payload as OpenAI.Chat.ChatCompletionCreateParamsStreaming,
-            { signal: request.signal },
-          )) as AsyncIterable<RawStreamChunk>;
+          const { data: streamData, response: rawResponse } = await client.chat.completions
+            .create(payload as OpenAI.Chat.ChatCompletionCreateParamsStreaming, {
+              signal: request.signal,
+            })
+            .withResponse();
+          httpStatus = rawResponse.status;
+          const stream = streamData as AsyncIterable<RawStreamChunk>;
 
           for await (const chunk of stream) {
+            if (ttfbMs === null) {
+              ttfbMs = Math.max(0, Math.round(performance.now() - attemptStartedAt));
+            }
             if (request.signal?.aborted) {
               throw new LithosAiError({
                 message: "LithosAI stream aborted by caller",
@@ -441,6 +466,27 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
           const hasContent = contentBuffer.trim().length > 0;
           const isEmptyLengthTruncation =
             finishReason === "length" && !hasContent && toolCalls.length === 0;
+          const ttltMs = Math.max(ttfbMs ?? 0, Math.round(performance.now() - attemptStartedAt));
+          const outcome: AiCallOutcome = isEmptyLengthTruncation ? "length_truncated" : "ok";
+
+          await emitTelemetry({
+            provider: "lithosai",
+            purpose: telemetryPurpose,
+            model,
+            turnIndex: telemetryTurnIndex,
+            attemptNumber,
+            outcome,
+            httpStatus,
+            errorClass: isEmptyLengthTruncation ? "empty_length_truncation" : null,
+            promptTokens: usage?.promptTokens ?? 0,
+            cachedTokens: usage?.cachedTokens ?? 0,
+            completionTokens: usage?.completionTokens ?? 0,
+            reasoningTokens: usage?.reasoningTokens ?? 0,
+            costMicroUsd: usage ? computeLithosAiCostMicroUsd(usage) : 0n,
+            ttfbMs: ttfbMs ?? ttltMs,
+            ttltMs,
+            occurredAt: new Date(),
+          });
 
           yield {
             type: "completed",
@@ -458,6 +504,25 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
           return;
         } catch (error) {
           const classified = toLithosAiError(error, request.signal);
+          const ttltMs = Math.max(0, Math.round(performance.now() - attemptStartedAt));
+          await emitTelemetry({
+            provider: "lithosai",
+            purpose: telemetryPurpose,
+            model,
+            turnIndex: telemetryTurnIndex,
+            attemptNumber,
+            outcome: classified.kind === "aborted" ? "aborted" : "error",
+            httpStatus: classified.httpStatus ?? httpStatus,
+            errorClass: classified.kind,
+            promptTokens: usage?.promptTokens ?? 0,
+            cachedTokens: usage?.cachedTokens ?? 0,
+            completionTokens: usage?.completionTokens ?? 0,
+            reasoningTokens: usage?.reasoningTokens ?? 0,
+            costMicroUsd: usage ? computeLithosAiCostMicroUsd(usage) : 0n,
+            ttfbMs,
+            ttltMs,
+            occurredAt: new Date(),
+          });
           if (!emittedAnyEvent && classified.retryable && attempt < maxRetries) {
             attempt += 1;
             const delayMs = computeBackoffMs(attempt, classified);
@@ -472,9 +537,12 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
 
     async completeJson(request: TutorCompletionRequest): Promise<TutorCompletionResult> {
       const payload = buildWhitelistedPayload(model, request, false);
+      const telemetryPurpose = request.telemetry?.purpose ?? "session_extraction";
+      const telemetryTurnIndex = request.telemetry?.turnIndex ?? null;
       let attempt = 0;
 
       while (true) {
+        const attemptNumber = attempt + 1;
         const startedAt = performance.now();
         try {
           const response = await client.chat.completions
@@ -493,19 +561,58 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
           const isEmptyLengthTruncation =
             finishReason === "length" && !hasContent && toolCalls.length === 0;
           const ttltMs = Math.max(ttfbMs, Math.round(performance.now() - startedAt));
+          const usage = normalizeUsage(data.usage);
+
+          await emitTelemetry({
+            provider: "lithosai",
+            purpose: telemetryPurpose,
+            model,
+            turnIndex: telemetryTurnIndex,
+            attemptNumber,
+            outcome: isEmptyLengthTruncation ? "length_truncated" : "ok",
+            httpStatus: response.response.status,
+            errorClass: isEmptyLengthTruncation ? "empty_length_truncation" : null,
+            promptTokens: usage?.promptTokens ?? 0,
+            cachedTokens: usage?.cachedTokens ?? 0,
+            completionTokens: usage?.completionTokens ?? 0,
+            reasoningTokens: usage?.reasoningTokens ?? 0,
+            costMicroUsd: usage ? computeLithosAiCostMicroUsd(usage) : 0n,
+            ttfbMs,
+            ttltMs,
+            occurredAt: new Date(),
+          });
 
           return {
             content,
             reasoningContent: isEmptyLengthTruncation ? null : (message?.reasoning_content ?? null),
             toolCalls,
             finishReason,
-            usage: normalizeUsage(data.usage),
+            usage,
             httpStatus: response.response.status,
             ttfbMs,
             ttltMs,
           };
         } catch (error) {
           const classified = toLithosAiError(error, request.signal);
+          const ttltMs = Math.max(0, Math.round(performance.now() - startedAt));
+          await emitTelemetry({
+            provider: "lithosai",
+            purpose: telemetryPurpose,
+            model,
+            turnIndex: telemetryTurnIndex,
+            attemptNumber,
+            outcome: classified.kind === "aborted" ? "aborted" : "error",
+            httpStatus: classified.httpStatus,
+            errorClass: classified.kind,
+            promptTokens: 0,
+            cachedTokens: 0,
+            completionTokens: 0,
+            reasoningTokens: 0,
+            costMicroUsd: 0n,
+            ttfbMs: null,
+            ttltMs,
+            occurredAt: new Date(),
+          });
           if (classified.retryable && attempt < maxRetries) {
             attempt += 1;
             const delayMs = computeBackoffMs(attempt, classified);

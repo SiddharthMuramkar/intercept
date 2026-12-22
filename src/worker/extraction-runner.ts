@@ -212,6 +212,10 @@ export async function runSessionExtraction(
           schema: EXTRACTION_JSON_SCHEMA,
         },
       },
+      telemetry: {
+        purpose: "session_extraction",
+        turnIndex: null,
+      },
     });
     if (result.usage) {
       await recordGlobalAiSpend(deps.db, {

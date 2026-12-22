@@ -28,7 +28,7 @@ export interface AdminBreakersHandlerDeps {
   readonly quotaConfig?: QuotaConfig;
 }
 
-async function requireOperator(deps: AdminBreakersHandlerDeps) {
+export async function requireOperator(deps: AdminBreakersHandlerDeps) {
   const clock = deps.clock ?? new SystemClock();
   const quotaConfig = deps.quotaConfig ?? parseQuotaConfig(process.env);
   const resolved = await resolveVerifiedLearner(deps.auth, deps.db, clock);

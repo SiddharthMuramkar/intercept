@@ -16,6 +16,12 @@ export {
 } from "./memory";
 export { mockExamItems, mockExamSessions } from "./mock-exam";
 export {
+  aiCallTelemetry,
+  aiTelemetryDaily,
+  opsAlertStates,
+  opsServiceHeartbeats,
+} from "./observability";
+export {
   globalDailyAiSpend,
   learnerActiveStreams,
   learnerDailyUsage,

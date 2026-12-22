@@ -1,13 +1,14 @@
 import type { NextRequest } from "next/server";
 import { SystemClock } from "@/core/ports/clock";
 import { parseQuotaConfig } from "@/core/quotas/config";
-import { getDb } from "@/db/client";
+import { getDb, getPool } from "@/db/client";
 import { handleTutorMessagePost } from "@/lib/api/tutor-handler";
 import { hasActiveTestAttempt } from "@/lib/assessment/test-service";
 import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
 import { getRuntimeExtractionEnqueuer } from "@/lib/memory/pgboss-producer";
 import { getRuntimeMockExamCatalog } from "@/lib/mock-exam/runtime-catalog";
 import { hasActiveMockExamSession } from "@/lib/mock-exam/service";
+import { evaluateAndDispatchOpsAlerts } from "@/lib/observability/ops-monitor";
 import {
   createRuntimeRagRetriever,
   getRuntimeParallelSearchAdapter,
@@ -46,5 +47,12 @@ export async function POST(request: NextRequest) {
     searchBreaker: getSharedParallelBreaker(),
     enqueueExtraction: getRuntimeExtractionEnqueuer(),
     quotaConfig: parseQuotaConfig(process.env),
+    onAlertCheckNeeded: async () => {
+      await evaluateAndDispatchOpsAlerts({
+        db,
+        pool: getPool(),
+        quotaConfig: parseQuotaConfig(process.env),
+      });
+    },
   });
 }

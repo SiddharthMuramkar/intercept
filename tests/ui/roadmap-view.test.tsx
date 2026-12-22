@@ -36,4 +36,64 @@ describe("RoadmapView", () => {
     const openTopicLinks = screen.getAllByRole("link", { name: /Open Topic/i });
     expect(openTopicLinks).toHaveLength(6);
   });
+
+  it("renders at most 3 calm Up Next action cards linking directly to /drills or /learn#lesson-widget", () => {
+    const overview = computeRoadmapOverview([]);
+    render(
+      <RoadmapView
+        overview={overview}
+        upNextCards={[
+          {
+            id: "regressed:MIS-LOOP-01",
+            kind: "regressed_misconception",
+            priorityTier: 1,
+            title: "Branch on stop_reason",
+            reason: "Regressed flag",
+            metaLabel: "D1 · Regressed",
+            ctaLabel: "Open Widget Refresher",
+            href: "/learn/lesson-1-1#lesson-widget",
+          },
+          {
+            id: "scenario:S4",
+            kind: "unpracticed_scenario",
+            priorityTier: 4,
+            title: "Scenario 4: Developer Productivity with Claude",
+            reason: "0 official samples",
+            metaLabel: "S4 · 0 official samples",
+            ctaLabel: "Drill S4 (5 items)",
+            href: "/drills?scenario=S4&mode=quick_5",
+          },
+          {
+            id: "scenario:S6",
+            kind: "unpracticed_scenario",
+            priorityTier: 4,
+            title: "Scenario 6: Structured Data Extraction",
+            reason: "0 official samples",
+            metaLabel: "S6 · 0 official samples",
+            ctaLabel: "Drill S6 (5 items)",
+            href: "/drills?scenario=S6&mode=quick_5",
+          },
+          {
+            id: "scenario:S1",
+            kind: "unpracticed_scenario",
+            priorityTier: 4,
+            title: "Should be capped",
+            reason: "Overflow",
+            metaLabel: "S1",
+            ctaLabel: "Drill S1",
+            href: "/drills?scenario=S1&mode=quick_5",
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getAllByTestId(/^up-next-card-/)).toHaveLength(3);
+    expect(screen.getByRole("link", { name: "Open Widget Refresher" }).getAttribute("href")).toBe(
+      "/learn/lesson-1-1#lesson-widget",
+    );
+    expect(screen.getByRole("link", { name: "Drill S4 (5 items)" }).getAttribute("href")).toBe(
+      "/drills?scenario=S4&mode=quick_5",
+    );
+    expect(screen.queryByText("Should be capped")).toBeNull();
+  });
 });

@@ -1,0 +1,16 @@
+## Everyday Analogy: Doctor vs Pharmacy Slip
+
+If a pharmacy only hands back a slip saying **"Denied,"** you don't know whether their card reader blinked (try again), your birth date had a typo (fix it), insurance refuses that brand (call your doctor), or the clerk lacks approval (get a manager). Worse, if you asked *"any refills left?"* and the answer is **zero**, stamping **"ERROR"** confuses everyone.
+
+- **Transient:** Printer jammed — retry up to 3 times.
+- **Validation:** Wrong date format — fix the input first.
+- **Business:** Policy limit reached — explain politely and escalate.
+- **Permission:** Missing clearance — stop and ask a supervisor.
+- **Valid empty result:** Query worked, 0 matches — mark `isError: false`.
+
+## Quick Checklist
+
+1. Never return bare `"Operation failed"` strings.
+2. Always include `errorCategory`, `isRetryable`, and a clear message.
+3. Return `isError: false` with `matches: []` for valid empty queries.
+4. Retry transient errors locally first; escalate unresolved errors with partial results.

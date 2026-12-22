@@ -1,0 +1,21 @@
+## Plan Mode vs. Direct Execution & Explore Subagent Isolation
+
+Effective Claude Code workflows match the **execution mode** (<WidgetRef kind="node" id="node_cli">Permission Mode Gate</WidgetRef>) to task uncertainty and blast radius—neither blindly planning trivial edits nor rushing architectural migrations (<WidgetRef kind="lines" fileId="plan-workflow.txt" startLine={1} endLine={4}>plan-triage-checklist.txt</WidgetRef>).
+
+### 1. When to Choose Each Approach
+
+- **Plan Mode (`--permission-mode plan` / `Shift+Tab`):** Multi-file refactors, schema or API contract migrations, ambiguous requirements, or tasks with multiple valid designs. Review and edit the plan (`Ctrl+G`) before authorizing writes.
+- **Direct Execution (`acceptEdits`, `auto`, `default`):** Well-scoped single-file bug fixes with a crisp reproduction command or stack trace, or small edits mirroring existing local patterns.
+- **Two-Stage Pairing:** Plan the architecture first, then drop into direct execution once file boundaries and contracts are approved.
+
+### 2. Isolating Discovery with the `Explore` Subagent
+
+Large codebase sweeps flood the main context with irrelevant snippets. Delegate read-only searches to the built-in **`Explore`** subagent (<WidgetRef kind="node" id="node_project">Explore Subagent</WidgetRef>)—it has no `Edit`/`Write` tools and skips `CLAUDE.md` and git status overhead at launch, returning only concise summaries.
+
+### 3. Safety Boundaries Across Modes
+
+Avoid `bypassPermissions` outside disposable containers or VMs (<WidgetRef kind="node" id="node_managed">Safety Guardrails</WidgetRef>). Even `bypassPermissions` cannot override explicit `ask` rules or root/sudo refusals.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> to inspect the unsafe multi-file setup, then switch to `plan` mode and re-enable `Explore` isolation (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, BookOpen, CheckCircle2, Circle, Layers } from "lucide-react";
 import Link from "next/link";
+import type { UpNextCard } from "@/core/memory/up-next-ranker";
 import {
   CCAR_F_EXAM_GUIDE_PDF_URL,
   CCAR_F_EXAM_SPECS,
@@ -8,9 +9,10 @@ import {
 
 interface RoadmapViewProps {
   overview: RoadmapOverview;
+  upNextCards?: readonly UpNextCard[];
 }
 
-export function RoadmapView({ overview }: RoadmapViewProps) {
+export function RoadmapView({ overview, upNextCards = [] }: RoadmapViewProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 space-y-8">
       {/* Hero & Blueprint Orientation */}
@@ -214,12 +216,80 @@ export function RoadmapView({ overview }: RoadmapViewProps) {
         </ol>
       </section>
 
-      {/* Calm Secondary Strip: Readiness & Up Next Preview */}
-      <section
-        aria-label="Readiness and spaced review overview"
-        className="grid gap-4 md:grid-cols-2"
-      >
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
+      {/* Calm 3-Card Up Next Spaced Review Strip */}
+      <section aria-labelledby="up-next-heading" className="space-y-4">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+          <div>
+            <h2
+              id="up-next-heading"
+              className="font-display text-[24px] leading-[1.15] text-[var(--ink-primary)]"
+            >
+              Up Next Spaced Review
+            </h2>
+            <p className="text-sm text-[var(--ink-muted)]">
+              At most three calm actions prioritizing regressed Misconceptions, active assessment
+              flags, decaying Concepts, and unpracticed Exam Scenarios 4 &amp; 6.
+            </p>
+          </div>
+          <Link
+            href="/memory"
+            className="font-metrics inline-flex items-center gap-1 text-xs text-[var(--status-cobalt)] hover:text-[var(--accent-sand)] transition-colors"
+          >
+            <span>Inspect Learner Memory</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {upNextCards.length > 0 ? (
+          <ol className="grid gap-4 md:grid-cols-3" data-testid="up-next-strip">
+            {upNextCards.slice(0, 3).map((card, index) => (
+              <li key={card.id} data-testid={`up-next-card-${index + 1}`}>
+                <article className="flex h-full flex-col justify-between gap-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-metrics rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-terminal)] px-2 py-0.5 text-[11px] uppercase tracking-[0.06em] text-[var(--accent-sand-dim)]">
+                        {card.metaLabel}
+                      </span>
+                    </div>
+                    <h3 className="text-[15px] font-medium leading-[1.35] text-[var(--ink-primary)]">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs leading-[1.55] text-[var(--ink-secondary)]">
+                      {card.reason}
+                    </p>
+                  </div>
+                  <div className="pt-1">
+                    <Link
+                      href={card.href}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-interactive)] bg-[var(--bg-canvas)] px-3.5 text-xs font-medium text-[var(--accent-sand)] hover:border-[var(--accent-sand)] hover:bg-[var(--bg-elevated)] transition-colors"
+                    >
+                      <span>{card.ctaLabel}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </article>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
+            <p className="text-sm text-[var(--ink-primary)]">
+              Focused review cards surface automatically as you complete Lesson Tests and Scenario
+              Drills.
+            </p>
+            <div className="pt-1">
+              <Link
+                href="/drills"
+                className="inline-flex items-center gap-1.5 min-h-[36px] rounded-[var(--radius-md)] border border-[var(--border-interactive)] bg-[var(--bg-canvas)] px-3.5 text-xs font-medium text-[var(--accent-sand)] hover:border-[var(--accent-sand)] hover:bg-[var(--bg-elevated)] transition-colors"
+              >
+                <span>Launch Scenario Drills</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-1.5">
           <div className="font-metrics text-xs uppercase tracking-[0.06em] text-[var(--ink-muted)]">
             Simulated Readiness Score
           </div>
@@ -230,20 +300,15 @@ export function RoadmapView({ overview }: RoadmapViewProps) {
             Readiness estimates derive strictly from uncontaminated Strict Mock Exams and remain
             separate from continuous practice mastery and official Pearson VUE equating.
           </p>
-        </div>
-
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
-          <div className="font-metrics text-xs uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-            Up Next Spaced Review
+          <div className="pt-1">
+            <Link
+              href="/mocks"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-sand)] underline-offset-2 hover:underline"
+            >
+              <span>Open Mock Exams</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
-          <p className="text-sm text-[var(--ink-primary)]">
-            Focused review cards surface automatically as you complete Lesson Tests and Scenario
-            Drills.
-          </p>
-          <p className="text-xs leading-[1.55] text-[var(--ink-muted)]">
-            Capped at three high-leverage cards ranking regressed Misconceptions, decaying Concepts,
-            and unpracticed Exam Scenarios—including Scenarios 4 and 6.
-          </p>
         </div>
       </section>
     </div>

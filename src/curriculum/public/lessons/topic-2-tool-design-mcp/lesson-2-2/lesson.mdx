@@ -1,0 +1,28 @@
+## Why Opaque `"Operation failed"` Errors Break Agents
+
+When an MCP tool returns a uniform string like `"Operation failed"`, the agent cannot distinguish a brief timeout from a policy denial or a malformed date. It either **loops blindly** on non-retryable failures or escalates prematurely without helpful context.
+
+### 1. Separate Recoverable `isError` From Protocol Errors
+
+Use MCP `isError: true` (<WidgetRef kind="lines" fileId="mcp-error.json" startLine={1} endLine={5}>mcp-error.json</WidgetRef>) for tool execution failures the model should inspect and act on (<WidgetRef kind="node" id="node_channel">Error Channel</WidgetRef>). Reserve JSON-RPC protocol errors for framing issues like unknown tools or missing resources.
+
+### 2. Return the 4-Class Error Taxonomy
+
+Include structured `errorCategory`, `isRetryable` (note: v1.2 also writes `retriable: false` once for business rules), and human-readable guidance (<WidgetRef kind="node" id="node_taxonomy">4-Class Taxonomy</WidgetRef>):
+
+- **`transient` (`isRetryable: true`):** HTTP 503, timeout — retry locally inside the subagent with bounded backoff.
+- **`validation` (`isRetryable: false`):** Invalid date or enum — fix arguments rather than replaying the same call.
+- **`business` (`isRetryable: false`):** Refund exceeds $500 policy — return a customer-friendly explanation and follow escalation rules.
+- **`permission` (`isRetryable: false`):** Missing OAuth scope / 403 — escalate immediately instead of retrying.
+
+### 3. Never Conflate Valid Empty Results With Failures
+
+A database query returning 0 rows is a **successful lookup (`isError: false`)**, not an access error (<WidgetRef kind="node" id="node_empty">Empty Result</WidgetRef>). Return an explicit empty array so the agent stops cleanly.
+
+### 4. Bounded Local Recovery & Escalation
+
+Let subagents handle transient retries within a strict cap (<WidgetRef kind="node" id="node_recovery">Local Recovery</WidgetRef>). Propagate to the coordinator only unresolved errors along with **partial results and what was already attempted**.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, test all five scenarios across <WidgetRef kind="step" stepIndex={0}>Step 1</WidgetRef> to <WidgetRef kind="step" stepIndex={3}>Step 4</WidgetRef>, and compare against <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>.

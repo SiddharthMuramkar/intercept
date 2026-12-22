@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:worker": "node scripts/build-worker.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
@@ -20,6 +21,7 @@
     "curriculum:verify": "tsx --conditions=react-server src/curriculum/cli/verify.ts",
     "curriculum:verify:build": "tsx --conditions=react-server src/curriculum/cli/verify.ts --post-build",
     "curriculum:sync": "tsx --conditions=react-server src/db/cli/sync-curriculum.ts",
+    "rag:ingest": "tsx --conditions=react-server src/db/cli/ingest-rag.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"

@@ -1,0 +1,75 @@
+## Scenario 6 Deep Dive: Structured Data Extraction (Zero Official Samples)
+
+> **Why this Lesson is over-indexed:** Official Anthropic CCAR-F v1.2 preparation material publishes **zero** sample questions for Exam Scenario 6 (*Structured Data Extraction*). Every sitting draws 4 of 6 scenarios, so expect Scenario 6 cold—synthesizing **Domain 2** (2.3 `tool_choice` modes), **Domain 4** (4.2 few-shot layout generalization, 4.3 `tool_use` JSON schemas, 4.4 validation & feedback retries, 4.5 Message Batches), and **Domain 5** (5.5 calibrated confidence & segmented human review, 5.6 source provenance).
+
+### 1. Syntax Guarantees vs. Semantic Truth
+
+The single highest-frequency trap in Scenario 6 is assuming that valid JSON equals accurate extraction. `tool_use` paired with JSON Schema (<WidgetRef kind="node" id="node_extract">tool_use Schema</WidgetRef>) guarantees **syntactic conformance** (<WidgetRef kind="node" id="node_syntax_gate">Syntax Check</WidgetRef>)—never factual grounding, line-item math accuracy, or whether a field actually appeared in the document.
+
+| Design Choice | What It Guarantees | What It STILL Fails to Prevent | Required Architectural Companion |
+| :--- | :--- | :--- | :--- |
+| `tool_choice: "auto"` | Lets Claude choose whether to call the tool | Free-form prose responses breaking downstream JSON parsers | Force structured output (`any` or named tool in v1.2) on pure extraction calls. |
+| `tool_use` + strict JSON Schema | Matching keys, types, and required properties | Wrong sums, swapped vendor/bill-to names, invented PO numbers | Add semantic cross-field checks (`calculated_total` vs `stated_total`, `conflict_detected`). |
+| Non-null `required` string fields | Downstream types never see `null` | **Forced fabrication** when a receipt omits PO or tax ID | Mark potentially absent fields **nullable/optional** (`string \| null`). |
+| Closed fixed enum (`["freight", "tax"]`) | Uniform downstream labels | Forces unusual fees (e.g., dry-ice levy) into a wrong bucket | Provide `"other"` **plus** a free-text `category_detail` field (extensible enum). |
+
+### 2. Targeted Few-Shot Examples & Bounded Retry-With-Error-Feedback
+
+Varied document layouts—handwritten receipts, scanned forms, multi-column invoices, terse emails—break brittle prose rules. Supply **2–4 targeted few-shot examples** spanning diverse layouts and ambiguous edge cases (`prompt-output-comparator`, Lesson 4.2) so format consistency stabilizes before running bulk extraction.
+
+When validation fails, classify the error **before** retrying (<WidgetRef kind="node" id="node_retry_and_audit">Retry / Human Sample</WidgetRef>, <WidgetRef kind="lines" fileId="extract-pipeline.ts" startLine={1} endLine={6}>lines 1–6</WidgetRef>):
+
+| Failure Class | Retry Decision | Required Retry Payload / Action |
+| :--- | :--- | :--- |
+| Fixable format, schema mismatch, or arithmetic disagreement | **Retry (bounded, e.g., max 2)** | Include **all three**: `<source>` original document, `<previous_output>` failed JSON, and `<validation_errors>` exact discrepancies. |
+| Field genuinely absent from source document (e.g., missing PO on cash receipt) | **Stop immediately — return `null`** | Retrying absent data wastes budget and coerces hallucinated identifiers. |
+| Arithmetic mismatch confirmed in source document itself | **Do NOT hide or overwrite** | Emit both `calculated_total` and `stated_total` with `conflict_detected: true` and route for review. |
+| Recurring false-positive category reported by reviewers | **Log `detected_pattern` metadata** | Track dismissal patterns to refine explicit report/skip rules and targeted few-shot examples. |
+
+### 3. Synchronous Intake vs. Message Batches API
+
+Choose execution topology strictly by latency requirement (<WidgetRef kind="node" id="node_ingest">Source & Batch</WidgetRef>):
+
+| Dimension | Synchronous Messages API | Message Batches API |
+| :--- | :--- | :--- |
+| **Best fit** | Interactive uploads, pre-merge blocking checks, small prompt-tuning pilots | Overnight backfills, multi-thousand invoice archives, non-blocking audits |
+| **Ordering** | One-to-one request/response order | **Out of order** — correlate strictly via `custom_id` |
+| **Failure handling** | Per-request retry with backoff | **Selective retry** — resubmit failed `custom_id` records only, never the entire batch |
+| **Prompt tuning** | Refine schema + few-shot examples on a **small sync sample first** | Launch bulk batch only after sample precision and schema stability pass |
+| **Multi-turn tool loops** | Supported naturally | Poor fit for interactive multi-turn tool-use workflows |
+
+### 4. Confidence Calibration, Segmented Accuracy & Provenance
+
+Never ship an extraction pipeline on a single headline aggregate score like *"97% overall accuracy."* A model scoring 99% on standard PDFs can score 62% on handwritten freight bills while dragging the average above threshold.
+
+| Quality Gate | Anti-Pattern to Reject | Production CCAR-F Pattern |
+| :--- | :--- | :--- |
+| **Accuracy reporting** | Single blended aggregate % across all records | Segment accuracy by **document type** and **individual field** (`po_number` vs `line_items` vs `total`). |
+| **Human-review thresholds** | Uncalibrated arbitrary cutoff (e.g., "review if confidence < 0.7") | Calibrate **field-level confidence scores** against a **labeled evaluation set** matched to business cost. |
+| **High-confidence auditing** | Reviewing low-confidence records only and never checking high-confidence items | Run **stratified random audit sampling** across high-confidence tiers to catch silent drift. |
+| **Source provenance** | Storing flattened JSON values without origin references | Preserve **claim-source mappings** (document ID, page/section, exact excerpt, date) alongside extracted records; keep conflicting values explicit. |
+
+### 5. Scenario 6 Failure-Mode Playbook
+
+| Symptom | Root Cause | Exact CCAR-F Fix |
+| :--- | :--- | :--- |
+| Downstream JSON parser crashes on polite explanations | Extraction ran with `tool_choice: "auto"` prose option | Force structured extraction (`any` or named tool / native schema). |
+| Missing PO numbers appear as `"PO-00000"` or guessed IDs | Non-null required schema constraint forced fabrication | Make absent-capable fields nullable/optional and stop retrying absent data. |
+| Emergency cold-chain fees silently billed under `"freight"` | Rigid closed enum left no escape hatch | Add `"other"` plus `category_detail` string. |
+| Valid JSON passes schema yet approves `$540` when items sum to `$500` | No semantic cross-field verification | Extract `calculated_total` alongside `stated_total` with `conflict_detected: true`. |
+| Same invoice errors repeat identically across 3 retries | Blind retry omitted `<previous_output>` and `<validation_errors>` | Pass source document + failed JSON + exact validator errors in bounded retries. |
+| Batch output rows scramble customer records on reload | Assumed Message Batches return items in submission order | Map every result by `custom_id` and retry only failed IDs. |
+
+### Companion Engines Composed in Scenario 6
+
+| Concern | Companion Engine | Topic Lesson |
+| :--- | :--- | :--- |
+| Forced schema, nullable fields, enums, semantic math & retries | `schema-retry-pipeline` | *This Lesson* |
+| `tool_choice` modes (`auto` / `any` / named) & clear schemas | `tool-schema-workbench` | Lesson 2.3 |
+| Targeted few-shot layout generalization & criteria tuning | `prompt-output-comparator` | Lesson 4.2 |
+| Sync vs Message Batches SLA & `custom_id` cost planning | `batch-vs-realtime-calculator` | Lesson 4.5 |
+| Segmented calibration, stratified audits & provenance | `reliability-escalation-router` | Lessons 5.5, 5.6 |
+
+### Break/Fix Challenge
+
+Toggle across all three documents—**Invoice Math Mismatch**, **Sparse Receipt (Missing PO)**, and **Unusual Cold-Chain Fee**—after loading <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> at <WidgetRef kind="step" stepIndex={4}>Targeted Retry & Stratified Audit Routing</WidgetRef>. Watch fabrication, blind retries, and missed conflicts disappear under <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>, then complete the 4-item cross-domain Test.

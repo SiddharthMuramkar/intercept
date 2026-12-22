@@ -29,6 +29,7 @@ export const testAttempts = pgTable(
       .references(() => lessons.lessonId),
     status: text("status").notNull().default("in_progress"),
     itemIds: text("item_ids").array().notNull(),
+    flaggedItemIds: text("flagged_item_ids").array().notNull().default(sql`'{}'::text[]`),
     /** `{ [itemId]: ["C","A","D","B"] }` — display position → authored letter. */
     optionOrders: jsonb("option_orders").notNull(),
     blueprintVersion: text("blueprint_version").notNull().default("1.2"),

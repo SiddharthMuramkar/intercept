@@ -100,6 +100,7 @@ export const tutorMessages = pgTable(
     toolCallId: text("tool_call_id"),
     widgetSnapshot: jsonb("widget_snapshot"),
     escalatedFromSimplerView: boolean("escalated_from_simpler_view").notNull().default(false),
+    ragChunks: jsonb("rag_chunks"),
     citations: jsonb("citations").notNull().default(sql`'[]'::jsonb`),
     finishReason: text("finish_reason"),
     promptTokens: integer("prompt_tokens"),

@@ -18,7 +18,8 @@ export const TEI_BREAKER_THRESHOLD = 3 as const;
 export const TEI_BREAKER_COOLDOWN_MS = 30_000 as const;
 
 /** Parallel live official-docs search limits & circuit breaker (ADR-0003 / ADR-0010). */
-export const PARALLEL_TIMEOUT_MS = 8_000 as const;
+export const PARALLEL_SEARCH_TIMEOUT_MS = 6_000 as const;
+export const PARALLEL_EXTRACT_TIMEOUT_MS = 8_000 as const;
 export const PARALLEL_MAX_RETRIES = 1 as const;
 export const PARALLEL_BREAKER_THRESHOLD = 5 as const;
 export const PARALLEL_BREAKER_COOLDOWN_MS = 60_000 as const;

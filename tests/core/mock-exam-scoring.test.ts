@@ -146,6 +146,15 @@ describe("Simulated Readiness Score & Staleness (ADR-0008, ADR-0009)", () => {
     expect(decayed.reasons).toEqual(["retention_below_0_80"]);
     expect(decayed.badgeLabel).toBe("Stale");
 
+    const unreviewedRetention = computeReadinessStaleness({
+      now: exact14d,
+      lastStrictFinalizedAt: finalizedAt,
+      lastStrictBlueprintVersion: "1.2",
+      activeBlueprintVersion: "1.2",
+      weightedRetention: null,
+    });
+    expect(unreviewedRetention).toEqual({ isStale: false, reasons: [], badgeLabel: null });
+
     const superseded = computeReadinessStaleness({
       now: exact14d,
       lastStrictFinalizedAt: finalizedAt,
@@ -245,7 +254,7 @@ describe("Simulated Readiness Score & Staleness (ADR-0008, ADR-0009)", () => {
       weightedRetention: 0.88,
     });
     expect(afterTwo.coverage.state).toBe("verified");
-    expect(afterTwo.coverage.label).toBe("All 6 Exam Scenarios verified");
+    expect(afterTwo.coverage.label).toBe("All 6 Exam Scenarios verified (120 unseen items)");
     expect(afterTwo.latestScore).toBe(760);
     expect(afterTwo.trend).toEqual({ previousScore: 680, delta: 80, direction: "up" });
     expect(afterTwo.history).toHaveLength(2);

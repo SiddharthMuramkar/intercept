@@ -21,6 +21,7 @@ const started: InProgressAttemptView = {
   attemptId: "11111111-1111-4111-8111-111111111111",
   lessonId: "lesson-1-1",
   startedAt: "2026-06-01T10:00:00.000Z",
+  flaggedItemIds: [],
   items: [
     {
       itemId: "item-test-x-01",
@@ -105,7 +106,16 @@ function stubFetch(responses: unknown[]) {
 
 describe("TestRunner", () => {
   it("locks the Tutor, shows a read-only Exam Scenario beside single-select A–D, flags, and submits", async () => {
-    const fetchMock = stubFetch([started, debrief]);
+    const fetchMock = stubFetch([
+      started,
+      {
+        attemptId: started.attemptId,
+        itemId: "item-test-x-01",
+        flagged: true,
+        flaggedItemIds: ["item-test-x-01"],
+      },
+      debrief,
+    ]);
     render(
       <TestRunner
         lessonId="lesson-1-1"
@@ -154,7 +164,14 @@ describe("TestRunner", () => {
     fireEvent.click(screen.getByRole("button", { name: /submit test/i }));
 
     await screen.findByTestId("test-debrief");
-    const submitCall = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    const flagCall = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(flagCall[0]).toBe(`/api/tests/attempts/${started.attemptId}`);
+    expect(flagCall[1].method).toBe("PATCH");
+    expect(JSON.parse(String(flagCall[1].body))).toEqual({
+      itemId: "item-test-x-01",
+      flagged: true,
+    });
+    const submitCall = fetchMock.mock.calls[2] as unknown as [string, RequestInit];
     const body = JSON.parse(String(submitCall[1].body));
     expect(body.answers).toEqual([
       { itemId: "item-test-x-01", selected: "C", flagged: true },

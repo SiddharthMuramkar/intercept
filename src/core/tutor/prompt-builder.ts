@@ -20,8 +20,8 @@ import type {
 } from "./types";
 
 const HOURS_72_MS = 72 * 60 * 60 * 1_000;
-const MAX_FROZEN_CONCEPTS = 24;
-const MAX_FROZEN_MISCONCEPTIONS = 12;
+const MAX_FROZEN_CONCEPTS = 5;
+const MAX_FROZEN_MISCONCEPTIONS = 5;
 
 /**
  * Byte-identical across EVERY Learner and session.
@@ -50,6 +50,7 @@ export interface ConceptMemorySnapshotInput {
   readonly conceptId: string;
   readonly band: string;
   readonly dueAt: Date;
+  readonly retrievability?: number;
 }
 
 export interface MisconceptionMemorySnapshotInput {
@@ -57,6 +58,16 @@ export interface MisconceptionMemorySnapshotInput {
   readonly title: string;
   readonly status: string;
   readonly evidenceSource: string;
+  readonly observationCount?: number;
+}
+
+export interface ReadinessMemorySnapshotInput {
+  readonly score: number | null;
+  readonly coverageLabel: string;
+  readonly isStale: boolean;
+  readonly staleReasons: readonly string[];
+  readonly weakestDomain: string | null;
+  readonly weakestScenario: string | null;
 }
 
 export function classifyStalenessBucket(dueAt: Date, now: Date): MemoryStalenessBucket {
@@ -79,33 +90,75 @@ export interface EpisodeSnapshotInput {
   readonly summary: string;
 }
 
-const MAX_FROZEN_SUMMARIES = 3;
+const MAX_FROZEN_SUMMARIES = 2;
 const MAX_FROZEN_EPISODES = 4;
+
+const BUCKET_PRIORITY: Readonly<Record<MemoryStalenessBucket, number>> = {
+  due_now: 0,
+  due_soon: 1,
+  fresh: 2,
+};
+
+const BAND_PRIORITY: Readonly<Record<string, number>> = {
+  fragile: 0,
+  developing: 1,
+  solid: 2,
+  exam_ready: 3,
+  unseen: 4,
+};
 
 /**
  * Produces a deterministic, byte-stable session-start Learner Memory snapshot (~300–700 tokens)
  * with sorted keys and coarse `due_now | due_soon | fresh` staleness buckets (no exact timestamps).
+ * Enforces Spec §5 caps: top 5 weak/due Concepts, top 5 regressed/active Misconceptions,
+ * latest uncontaminated Simulated Readiness Score + staleness + weakest domain/scenario,
+ * and last 2 `tutor_session_summaries`.
  */
 export function buildFrozenLearnerMemorySnapshot(input: {
   readonly now: Date;
   readonly concepts: readonly ConceptMemorySnapshotInput[];
   readonly misconceptions: readonly MisconceptionMemorySnapshotInput[];
+  readonly readiness?: ReadinessMemorySnapshotInput;
   readonly recentSummaries?: readonly SessionSummarySnapshotInput[];
   readonly relevantEpisodes?: readonly EpisodeSnapshotInput[];
 }): string {
-  const sortedConcepts = [...input.concepts]
-    .sort((a, b) => a.conceptId.localeCompare(b.conceptId))
-    .slice(0, MAX_FROZEN_CONCEPTS)
+  const sortedConcepts = input.concepts
     .map((c) => ({
+      id: c.conceptId,
       band: c.band,
       bucket: classifyStalenessBucket(c.dueAt, input.now),
-      id: c.conceptId,
+      retrievability: c.retrievability ?? 1,
+    }))
+    .sort((a, b) => {
+      const bucketDiff = BUCKET_PRIORITY[a.bucket] - BUCKET_PRIORITY[b.bucket];
+      if (bucketDiff !== 0) return bucketDiff;
+      const bandDiff = (BAND_PRIORITY[a.band] ?? 5) - (BAND_PRIORITY[b.band] ?? 5);
+      if (bandDiff !== 0) return bandDiff;
+      if (a.retrievability !== b.retrievability) return a.retrievability - b.retrievability;
+      return a.id.localeCompare(b.id);
+    })
+    .slice(0, MAX_FROZEN_CONCEPTS)
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((c) => ({
+      band: c.band,
+      bucket: c.bucket,
+      id: c.id,
     }));
 
-  const sortedMisconceptions = [...input.misconceptions]
+  const sortedMisconceptions = input.misconceptions
     .filter((m) => m.status === "active" || m.status === "regressed")
-    .sort((a, b) => a.code.localeCompare(b.code))
+    .sort((a, b) => {
+      const statusDiff = (a.status === "regressed" ? 0 : 1) - (b.status === "regressed" ? 0 : 1);
+      if (statusDiff !== 0) return statusDiff;
+      const sourceDiff =
+        (a.evidenceSource === "assessment" ? 0 : 1) - (b.evidenceSource === "assessment" ? 0 : 1);
+      if (sourceDiff !== 0) return sourceDiff;
+      const obsDiff = (b.observationCount ?? 0) - (a.observationCount ?? 0);
+      if (obsDiff !== 0) return obsDiff;
+      return a.code.localeCompare(b.code);
+    })
     .slice(0, MAX_FROZEN_MISCONCEPTIONS)
+    .sort((a, b) => a.code.localeCompare(b.code))
     .map((m) => ({
       code: m.code,
       source: m.evidenceSource,
@@ -147,6 +200,16 @@ export function buildFrozenLearnerMemorySnapshot(input: {
     payload.episodes = sortedEpisodes;
   }
   payload.misconceptions = sortedMisconceptions;
+  if (input.readiness) {
+    payload.readiness = {
+      coverage: input.readiness.coverageLabel,
+      isStale: input.readiness.isStale,
+      score: input.readiness.score,
+      staleReasons: [...input.readiness.staleReasons].sort(),
+      weakestDomain: input.readiness.weakestDomain,
+      weakestScenario: input.readiness.weakestScenario,
+    };
+  }
   if (sortedSummaries.length > 0) {
     payload.recentSummaries = sortedSummaries;
   }
@@ -191,6 +254,7 @@ export type TutorHistoryPromptMessage = Pick<TutorMessageRecord, "role" | "conte
       | "toolCallId"
       | "widgetSnapshot"
       | "escalatedFromSimplerView"
+      | "ragChunks"
     >
   >;
 
@@ -243,7 +307,7 @@ export function buildTutorMessages(input: BuildTutorMessagesInput): TutorWireMes
           widgetSnapshot: input.scopeType === "lesson" ? msg.widgetSnapshot : null,
           escalatedFromSimplerView: msg.escalatedFromSimplerView,
           modeHint: attachActiveTail ? input.modeHint : undefined,
-          ragChunks: attachActiveTail ? input.ragChunks : undefined,
+          ragChunks: attachActiveTail ? input.ragChunks : (msg.ragChunks ?? undefined),
         }),
       });
     } else if (msg.role === "assistant") {

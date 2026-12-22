@@ -2,6 +2,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { RoadmapView } from "@/components/roadmap-view";
+import { READINESS_DISCLAIMER } from "@/core/mock-exam/constants";
+import type { ReadinessSnapshot } from "@/core/mock-exam/scoring";
 import { CCAR_F_EXAM_GUIDE_PDF_URL, computeRoadmapOverview } from "@/core/roadmap/topics";
 
 afterEach(() => {
@@ -95,5 +97,67 @@ describe("RoadmapView", () => {
       "/drills?scenario=S4&mode=quick_5",
     );
     expect(screen.queryByText("Should be capped")).toBeNull();
+  });
+
+  it("renders live Simulated Readiness states: pre-sitting, partial, and verified with trend, Stale badge, and disclaimer", () => {
+    const overview = computeRoadmapOverview([]);
+    const unverified: ReadinessSnapshot = {
+      coverage: { state: "unverified", label: "Unverified — take a Strict Mock Exam" },
+      testedScenarioIds: [],
+      uniqueStrictItemCount: 0,
+      latestStrictSessionId: null,
+      latestScore: null,
+      latestStrictFinalizedAt: null,
+      blueprintVersion: null,
+      trend: null,
+      history: [],
+      weightedRetention: null,
+      staleness: { isStale: false, reasons: [], badgeLabel: null },
+      disclaimer: READINESS_DISCLAIMER,
+    };
+
+    const { rerender } = render(<RoadmapView overview={overview} readiness={unverified} />);
+    expect(screen.getByTestId("roadmap-readiness-coverage").textContent).toBe(
+      "Unverified — take a Strict Mock Exam",
+    );
+    expect(screen.getByTestId("roadmap-readiness-disclaimer").textContent).toBe(
+      READINESS_DISCLAIMER,
+    );
+    expect(screen.queryByTestId("roadmap-readiness-stale-badge")).toBeNull();
+
+    const partial: ReadinessSnapshot = {
+      ...unverified,
+      coverage: { state: "partial", label: "4 of 6 Exam Scenarios tested" },
+      testedScenarioIds: ["S1", "S2", "S3", "S5"],
+      uniqueStrictItemCount: 60,
+      latestStrictSessionId: "s1",
+      latestScore: 680,
+      latestStrictFinalizedAt: "2026-12-01T12:00:00Z",
+      blueprintVersion: "1.2",
+    };
+    rerender(<RoadmapView overview={overview} readiness={partial} />);
+    expect(screen.getByTestId("roadmap-readiness-score").textContent).toContain("680");
+    expect(screen.getByTestId("roadmap-readiness-coverage").textContent).toBe(
+      "4 of 6 Exam Scenarios tested",
+    );
+
+    const verifiedStale: ReadinessSnapshot = {
+      ...partial,
+      coverage: { state: "verified", label: "All 6 Exam Scenarios verified (120 unseen items)" },
+      testedScenarioIds: ["S1", "S2", "S3", "S4", "S5", "S6"],
+      uniqueStrictItemCount: 120,
+      latestStrictSessionId: "s2",
+      latestScore: 760,
+      trend: { previousScore: 680, delta: 80, direction: "up" },
+      staleness: { isStale: true, reasons: ["older_than_14_days"], badgeLabel: "Stale" },
+    };
+    rerender(<RoadmapView overview={overview} readiness={verifiedStale} />);
+    expect(screen.getByTestId("roadmap-readiness-score").textContent).toContain("760");
+    expect(screen.getByTestId("roadmap-readiness-coverage").textContent).toBe(
+      "All 6 Exam Scenarios verified (120 unseen items)",
+    );
+    expect(screen.getByTestId("roadmap-readiness-trend").textContent).toContain("+80");
+    expect(screen.getByTestId("roadmap-readiness-stale-badge").textContent).toBe("Stale");
+    expect(screen.getByTestId("roadmap-readiness-card-stale-badge").textContent).toBe("Stale");
   });
 });

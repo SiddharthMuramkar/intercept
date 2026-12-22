@@ -333,6 +333,7 @@ describe("Topic 1 Widget views inside LessonStoreProvider", () => {
 
     fireEvent.click(screen.getByTestId("preset-reference_fix"));
     expect(screen.getByTestId("breakfix-status")).toHaveAttribute("data-passed", "true");
+    expect(screen.getByTestId("breakfix-status")).toHaveTextContent("Break/Fix checks passed");
     expect(screen.getByTestId("consequence-readout")).toHaveAttribute(
       "data-status",
       "blocked_deterministically",

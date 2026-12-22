@@ -69,7 +69,10 @@ export interface ReadinessStaleness {
 export type ReadinessCoverage =
   | { readonly state: "unverified"; readonly label: "Unverified — take a Strict Mock Exam" }
   | { readonly state: "partial"; readonly label: string }
-  | { readonly state: "verified"; readonly label: "All 6 Exam Scenarios verified" };
+  | {
+      readonly state: "verified";
+      readonly label: "All 6 Exam Scenarios verified (120 unseen items)";
+    };
 
 export interface ReadinessTrend {
   readonly previousScore: number;
@@ -257,7 +260,7 @@ export function computeReadinessStaleness(input: {
   lastStrictFinalizedAt: Date;
   lastStrictBlueprintVersion: string;
   activeBlueprintVersion: string;
-  weightedRetention: number;
+  weightedRetention: number | null;
 }): ReadinessStaleness {
   const reasons: StaleReason[] = [];
 
@@ -265,8 +268,9 @@ export function computeReadinessStaleness(input: {
     reasons.push("older_than_14_days");
   }
   if (
-    !Number.isFinite(input.weightedRetention) ||
-    input.weightedRetention < STALENESS_MIN_RETRIEVABILITY
+    input.weightedRetention !== null &&
+    (!Number.isFinite(input.weightedRetention) ||
+      input.weightedRetention < STALENESS_MIN_RETRIEVABILITY)
   ) {
     reasons.push("retention_below_0_80");
   }
@@ -366,7 +370,7 @@ export function computeReadinessSnapshot(input: {
   const testedScenarioIds = [...testedScenarios].sort();
   const coverage: ReadinessCoverage =
     testedScenarioIds.length >= 6 && uniqueItems.size >= 120
-      ? { state: "verified", label: "All 6 Exam Scenarios verified" }
+      ? { state: "verified", label: "All 6 Exam Scenarios verified (120 unseen items)" }
       : {
           state: "partial",
           label: `${testedScenarioIds.length} of 6 Exam Scenarios tested`,
@@ -399,7 +403,7 @@ export function computeReadinessSnapshot(input: {
     lastStrictFinalizedAt: latest.finalizedAt,
     lastStrictBlueprintVersion: latest.blueprintVersion,
     activeBlueprintVersion: input.activeBlueprintVersion,
-    weightedRetention: input.weightedRetention ?? 0,
+    weightedRetention: input.weightedRetention,
   });
 
   return {

@@ -172,7 +172,11 @@ test.describe("Strict Mock Exams, Repeat Practice Mocks & Simulated Readiness Sc
     await expect(page.getByTestId("tutor-messages")).toContainText("Exam Canon (CCAR-F v1.2)");
     const stubAfterDebrief = await readStubState();
     expect(stubAfterDebrief.requests).toHaveLength(1);
-    expect(stubAfterDebrief.requests[0]?.body.tools).toBeUndefined();
+    const debriefTools = (
+      (stubAfterDebrief.requests[0]?.body.tools ?? []) as Array<{ function?: { name?: string } }>
+    ).map((t) => t.function?.name);
+    expect(debriefTools).toEqual(["search_official_docs", "read_doc_page"]);
+    expect(debriefTools.some((n) => n?.startsWith("widget_"))).toBe(false);
 
     // 3. Sitting #2: exact zero-overlap fresh complement -> All 6 Exam Scenarios verified!
     await page.goto(`${baseUrl}/mocks`);
@@ -198,7 +202,7 @@ test.describe("Strict Mock Exams, Repeat Practice Mocks & Simulated Readiness Sc
     await page.getByTestId("submit-mock-button").click();
     await expect(page.getByTestId("mock-exam-report")).toBeVisible();
     await expect(page.getByTestId("report-coverage-label")).toContainText(
-      "All 6 Exam Scenarios verified",
+      "All 6 Exam Scenarios verified (120 unseen items)",
     );
     const s2ReadinessScore = (await page.getByTestId("report-readiness-score").innerText()).trim();
     expect(Number(s2ReadinessScore)).toBeGreaterThanOrEqual(100);

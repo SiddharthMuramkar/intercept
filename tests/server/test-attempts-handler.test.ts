@@ -9,6 +9,7 @@ import { loadFullCurriculum } from "@/curriculum/keys-loader";
 import { createDbClient, type DbClient } from "@/db/client";
 import { syncCurriculumToDatabase } from "@/db/sync/curriculum-sync";
 import {
+  handleAttemptFlagPatch,
   handleAttemptGet,
   handleAttemptStart,
   handleAttemptSubmit,
@@ -197,6 +198,63 @@ describe("Test attempt HTTP handlers (real PG18, fake auth)", () => {
       deps(user),
     );
     expect(again.status).toBe(409);
+  });
+
+  it("persists mid-attempt Flag for Review via PATCH and enforces ownership, item membership, and in_progress status", async () => {
+    const user = "user_flag_persist";
+    const started = await start(user);
+    const firstItemId = started.items[0]?.itemId;
+    if (!firstItemId) throw new Error("Missing first item");
+
+    const patch = (attemptId: string, body: unknown, actor: string | null = user) =>
+      handleAttemptFlagPatch(
+        new NextRequest(`http://localhost/api/tests/attempts/${attemptId}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+        attemptId,
+        deps(actor),
+      );
+
+    expect(
+      (await patch(started.attemptId, { itemId: firstItemId, flagged: true }, null)).status,
+    ).toBe(401);
+    expect(
+      (await patch(started.attemptId, { itemId: firstItemId, flagged: true }, "user_intruder"))
+        .status,
+    ).toBe(404);
+    expect(
+      (await patch(started.attemptId, { itemId: "item-not-in-attempt", flagged: true })).status,
+    ).toBe(422);
+
+    const setRes = await patch(started.attemptId, { itemId: firstItemId, flagged: true });
+    expect(setRes.status).toBe(200);
+    expect(await setRes.json()).toEqual({
+      attemptId: started.attemptId,
+      itemId: firstItemId,
+      flagged: true,
+      flaggedItemIds: [firstItemId],
+    });
+
+    const resumed = await handleAttemptGet(started.attemptId, deps(user));
+    expect((await resumed.json()).flaggedItemIds).toEqual([firstItemId]);
+
+    const unsetRes = await patch(started.attemptId, { itemId: firstItemId, flagged: false });
+    expect(unsetRes.status).toBe(200);
+    expect((await unsetRes.json()).flaggedItemIds).toEqual([]);
+
+    const submitRes = await handleAttemptSubmit(
+      jsonRequest(`/api/tests/attempts/${started.attemptId}/submit`, {
+        answers: correctAnswers(started),
+      }),
+      started.attemptId,
+      deps(user),
+    );
+    expect(submitRes.status).toBe(200);
+    expect((await patch(started.attemptId, { itemId: firstItemId, flagged: true })).status).toBe(
+      409,
+    );
   });
 
   it("hides another Learner's attempt behind 404", async () => {

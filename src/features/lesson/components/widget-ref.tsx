@@ -46,11 +46,29 @@ function refKey(props: WidgetRefProps): string {
 export function WidgetRef(props: WidgetRefProps) {
   const store = useLessonStoreApi();
   const active = useLessonStore((s) => {
-    const focus = (s.runtime.widget as unknown as { focusTarget?: { kind: string; id?: string } })
-      .focusTarget;
-    return Boolean(
-      focus && focus.kind === props.kind && (props.kind === "node" ? focus.id === props.id : false),
-    );
+    const widget = s.runtime.widget as unknown as {
+      focusTarget?: { kind: string; id?: string } | null;
+      stepIndex?: number;
+      activePreset?: string | null;
+    };
+    const focus = widget.focusTarget;
+    switch (props.kind) {
+      case "node":
+        return Boolean(focus && focus.kind === "node" && focus.id === props.id);
+      case "lines":
+        return Boolean(
+          focus &&
+            focus.kind === "lines" &&
+            focus.id === `${props.fileId}:${props.startLine}-${props.endLine}`,
+        );
+      case "step":
+        return (
+          (focus?.kind === "step" && focus.id === String(props.stepIndex)) ||
+          widget.stepIndex === props.stepIndex
+        );
+      case "preset":
+        return widget.activePreset === props.presetId;
+    }
   });
   const target = toTarget(props);
   if (!target) {

@@ -81,7 +81,7 @@ export function BreakFixPanel({
             <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           {goal.passed
-            ? "Loop contract repaired"
+            ? "Break/Fix checks passed"
             : `${goal.diagnostics.length} of ${goalSpec.checks.length} checks failing`}
         </span>
       </div>

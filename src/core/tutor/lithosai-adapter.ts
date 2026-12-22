@@ -29,6 +29,7 @@ import {
   LITHOSAI_REQUEST_TIMEOUT_MS,
   LITHOSAI_RETRY_INITIAL_BACKOFF_MS,
   LITHOSAI_RETRY_WAIT_CAP_MS,
+  LITHOSAI_TTFB_TIMEOUT_MS,
   LITHOSAI_TUTOR_MODEL,
 } from "./constants";
 import { classifyLithosAiError, LithosAiError } from "./errors";
@@ -44,6 +45,7 @@ export interface LithosAiAdapterOptions {
   readonly baseUrl?: string;
   readonly model?: string;
   readonly timeoutMs?: number;
+  readonly ttfbTimeoutMs?: number;
   readonly maxPreFirstChunkRetries?: number;
   readonly onRetry?: (info: LithosAiRetryInfo) => void;
   /** Invoked once per individual HTTP attempt (including retries, failures, and aborts). */
@@ -232,8 +234,40 @@ function isAbortError(error: unknown, signal?: AbortSignal): boolean {
   return false;
 }
 
-function toLithosAiError(error: unknown, signal?: AbortSignal): LithosAiError {
+function toLithosAiError(
+  error: unknown,
+  signal?: AbortSignal,
+  ttfbTimedOut = false,
+  ttfbTimeoutMs: number = LITHOSAI_TTFB_TIMEOUT_MS,
+): LithosAiError {
   if (error instanceof LithosAiError) return error;
+  if (signal?.aborted) {
+    return new LithosAiError({
+      message: "LithosAI request aborted by caller",
+      kind: "aborted",
+      httpStatus: null,
+      retryable: false,
+      cause: error,
+    });
+  }
+  if (ttfbTimedOut) {
+    return new LithosAiError({
+      message: `LithosAI TTFB timeout after ${ttfbTimeoutMs}ms`,
+      kind: "timeout",
+      httpStatus: null,
+      retryable: true,
+      cause: error,
+    });
+  }
+  if (error instanceof OpenAI.APIConnectionTimeoutError) {
+    return new LithosAiError({
+      message: error.message || "LithosAI request timed out",
+      kind: "timeout",
+      httpStatus: null,
+      retryable: true,
+      cause: error,
+    });
+  }
   if (isAbortError(error, signal)) {
     return new LithosAiError({
       message: "LithosAI request aborted by caller",
@@ -312,9 +346,44 @@ async function sleepWithAbort(delayMs: number, signal?: AbortSignal): Promise<vo
   });
 }
 
+function createAttemptGuard(callerSignal: AbortSignal | undefined, ttfbTimeoutMs: number) {
+  const controller = new AbortController();
+  let ttfbTimedOut = false;
+  let ttfbTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+    ttfbTimedOut = true;
+    controller.abort();
+  }, ttfbTimeoutMs);
+  ttfbTimer.unref?.();
+
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal?.aborted) {
+    controller.abort();
+  } else {
+    callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+  }
+
+  const clearTtfb = () => {
+    if (ttfbTimer !== null) {
+      clearTimeout(ttfbTimer);
+      ttfbTimer = null;
+    }
+  };
+
+  return {
+    signal: controller.signal,
+    didTtfbTimeout: () => ttfbTimedOut,
+    clearTtfb,
+    cleanup: () => {
+      clearTtfb();
+      callerSignal?.removeEventListener("abort", onCallerAbort);
+    },
+  };
+}
+
 export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorModelPort {
   const model = options.model ?? LITHOSAI_TUTOR_MODEL;
   const maxRetries = options.maxPreFirstChunkRetries ?? LITHOSAI_MAX_PRE_FIRST_CHUNK_RETRIES;
+  const ttfbTimeoutMs = options.ttfbTimeoutMs ?? LITHOSAI_TTFB_TIMEOUT_MS;
 
   const client = new OpenAI({
     apiKey: options.apiKey,
@@ -353,11 +422,12 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
         let finishReason: string | null = null;
         let usage: TutorUsage | null = null;
         const toolMap = new Map<number, ToolCallAccumulator>();
+        const guard = createAttemptGuard(request.signal, ttfbTimeoutMs);
 
         try {
           const { data: streamData, response: rawResponse } = await client.chat.completions
             .create(payload as OpenAI.Chat.ChatCompletionCreateParamsStreaming, {
-              signal: request.signal,
+              signal: guard.signal,
             })
             .withResponse();
           httpStatus = rawResponse.status;
@@ -365,6 +435,7 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
 
           for await (const chunk of stream) {
             if (ttfbMs === null) {
+              guard.clearTtfb();
               ttfbMs = Math.max(0, Math.round(performance.now() - attemptStartedAt));
             }
             if (request.signal?.aborted) {
@@ -446,6 +517,15 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
             });
           }
 
+          if (guard.didTtfbTimeout()) {
+            throw new LithosAiError({
+              message: `LithosAI TTFB timeout after ${ttfbTimeoutMs}ms`,
+              kind: "timeout",
+              httpStatus: null,
+              retryable: true,
+            });
+          }
+
           const toolCalls: TutorToolCall[] = [...toolMap.entries()]
             .sort(([a], [b]) => a - b)
             .filter(([, tc]) => tc.id.length > 0 && tc.name.length > 0)
@@ -503,7 +583,12 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
           };
           return;
         } catch (error) {
-          const classified = toLithosAiError(error, request.signal);
+          const classified = toLithosAiError(
+            error,
+            request.signal,
+            guard.didTtfbTimeout(),
+            ttfbTimeoutMs,
+          );
           const ttltMs = Math.max(0, Math.round(performance.now() - attemptStartedAt));
           await emitTelemetry({
             provider: "lithosai",
@@ -531,6 +616,8 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
             continue;
           }
           throw classified;
+        } finally {
+          guard.cleanup();
         }
       }
     },
@@ -544,12 +631,14 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
       while (true) {
         const attemptNumber = attempt + 1;
         const startedAt = performance.now();
+        const guard = createAttemptGuard(request.signal, ttfbTimeoutMs);
         try {
           const response = await client.chat.completions
             .create(payload as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming, {
-              signal: request.signal,
+              signal: guard.signal,
             })
             .withResponse();
+          guard.clearTtfb();
           const ttfbMs = Math.max(0, Math.round(performance.now() - startedAt));
           const data = response.data as unknown as RawCompletionResponse;
           const choice = data.choices?.[0];
@@ -593,7 +682,12 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
             ttltMs,
           };
         } catch (error) {
-          const classified = toLithosAiError(error, request.signal);
+          const classified = toLithosAiError(
+            error,
+            request.signal,
+            guard.didTtfbTimeout(),
+            ttfbTimeoutMs,
+          );
           const ttltMs = Math.max(0, Math.round(performance.now() - startedAt));
           await emitTelemetry({
             provider: "lithosai",
@@ -621,6 +715,8 @@ export function createLithosAiAdapter(options: LithosAiAdapterOptions): TutorMod
             continue;
           }
           throw classified;
+        } finally {
+          guard.cleanup();
         }
       }
     },

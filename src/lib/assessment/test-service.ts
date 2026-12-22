@@ -69,12 +69,14 @@ interface AttemptRow {
   readonly attemptId: string;
   readonly lessonId: string;
   readonly itemIds: string[];
+  readonly flaggedItemIds: string[];
   readonly optionOrders: unknown;
   readonly startedAt: Date;
 }
 
 function inProgressView(catalog: AssessmentCatalog, row: AttemptRow): InProgressAttemptView {
   const orders = readOrders(row.optionOrders);
+  const flaggedSet = new Set(row.flaggedItemIds);
   const items = row.itemIds.map((itemId, index) => {
     const item = catalog.getPublicItem(itemId);
     const order = orders[itemId];
@@ -89,6 +91,7 @@ function inProgressView(catalog: AssessmentCatalog, row: AttemptRow): InProgress
     lessonId: row.lessonId,
     startedAt: row.startedAt.toISOString(),
     items,
+    flaggedItemIds: row.itemIds.filter((id) => flaggedSet.has(id)),
   };
 }
 
@@ -276,6 +279,67 @@ async function buildDebrief(
   };
 }
 
+export async function setTestAttemptItemFlag(
+  deps: Pick<TestServiceDeps, "db">,
+  input: { learnerId: string; attemptId: string; itemId: string; flagged: boolean },
+): Promise<{
+  readonly attemptId: string;
+  readonly itemId: string;
+  readonly flagged: boolean;
+  readonly flaggedItemIds: readonly string[];
+}> {
+  return withLearnerTx(deps.db, input.learnerId, async (tx) => {
+    const [attempt] = await tx
+      .select()
+      .from(testAttempts)
+      .where(
+        and(
+          eq(testAttempts.attemptId, input.attemptId),
+          eq(testAttempts.learnerId, input.learnerId),
+        ),
+      )
+      .for("update")
+      .limit(1);
+    if (!attempt) {
+      throw new AssessmentError("attempt_not_found", "Test attempt not found.");
+    }
+    if (attempt.status === "submitted") {
+      throw new AssessmentError(
+        "attempt_already_submitted",
+        "Cannot change flags after a Test attempt is submitted.",
+      );
+    }
+    if (!attempt.itemIds.includes(input.itemId)) {
+      throw new AssessmentError("invalid_submission", "Item does not belong to this attempt.");
+    }
+
+    const nextSet = new Set(attempt.flaggedItemIds);
+    if (input.flagged) {
+      nextSet.add(input.itemId);
+    } else {
+      nextSet.delete(input.itemId);
+    }
+    const nextFlaggedItemIds = attempt.itemIds.filter((id) => nextSet.has(id));
+
+    await tx
+      .update(testAttempts)
+      .set({ flaggedItemIds: nextFlaggedItemIds })
+      .where(
+        and(
+          eq(testAttempts.attemptId, input.attemptId),
+          eq(testAttempts.learnerId, input.learnerId),
+        ),
+      );
+
+    return {
+      attemptId: input.attemptId,
+      itemId: input.itemId,
+      flagged: input.flagged,
+      flaggedItemIds: nextFlaggedItemIds,
+    };
+  });
+}
+
 export async function submitTestAttempt(
   deps: TestServiceDeps,
   input: { learnerId: string; attemptId: string; answers: readonly SubmittedAnswerInput[] },
@@ -328,11 +392,14 @@ export async function submitTestAttempt(
     const orderedAnswers = attempt.itemIds.map(
       (itemId) => answerByItem.get(itemId) as SubmittedAnswerInput,
     );
+    const reviewContext = attempt.lessonId.startsWith("lesson-6-")
+      ? "topic6_synthesis"
+      : "lesson_test";
     const graded = await gradeAndPersistMemoryBatch(tx, {
       learnerId,
       attemptId,
       sourcePool: "test",
-      reviewContext: "lesson_test",
+      reviewContext,
       answers: orderedAnswers,
       orders,
       catalog,

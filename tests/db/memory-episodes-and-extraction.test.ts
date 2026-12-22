@@ -193,7 +193,7 @@ describe("Memory episodes store, vector/fallback retrieval, extraction guards & 
       ],
       episodes: [
         {
-          kind: "struggle" as const,
+          kind: "confusion" as const,
           conceptId: "d1.loop.stop_reason_control",
           misconceptionCode: "MIS-LOOP-01",
           summary: "Struggled with stop_reason vs text presence.",
@@ -315,7 +315,7 @@ describe("Memory episodes store, vector/fallback retrieval, extraction guards & 
         inferredMisconceptions: [],
         episodes: [
           {
-            kind: "question",
+            kind: "confusion",
             conceptId: "d2.mcp.structured_error_contract",
             misconceptionCode: null,
             summary: "Asked how to surface retryable errors without throwing.",
@@ -346,7 +346,7 @@ describe("Memory episodes store, vector/fallback retrieval, extraction guards & 
         inferredMisconceptions: [],
         episodes: [
           {
-            kind: "struggle",
+            kind: "analogy_worked",
             conceptId: "d1.loop.stop_reason_control",
             misconceptionCode: null,
             summary: "LEARNER_B_SECRET_EPISODE",

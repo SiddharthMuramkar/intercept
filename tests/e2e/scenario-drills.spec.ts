@@ -138,7 +138,11 @@ test.describe("Scenario Drills (5-item Quick Review, 15-item Full Drill & Tutor 
       };
       expect(stubState.requests.length).toBeGreaterThanOrEqual(1);
       for (const req of stubState.requests) {
-        expect(req.body.tools ?? []).toEqual([]);
+        const toolNames = ((req.body.tools ?? []) as Array<{ function?: { name?: string } }>).map(
+          (t) => t.function?.name,
+        );
+        expect(toolNames).toEqual(["search_official_docs", "read_doc_page"]);
+        expect(toolNames.some((n) => n?.startsWith("widget_"))).toBe(false);
       }
     }
 

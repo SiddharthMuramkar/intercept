@@ -77,12 +77,34 @@ jobs:
             }
           '
 
+      - name: Restore prior ETag baseline cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/drift-baseline-cache.json
+          key: curriculum-drift-baseline-${{ github.run_id }}
+          restore-keys: |
+            curriculum-drift-baseline-
+
       - name: Run read-only primary-source drift & Runtime Note aging audit
+        env:
+          EXISTING_ISSUE_NUMBER: ${{ steps.existing.outputs.issue_number }}
         run: |
+          BASELINE_ARGS="--baseline-markdown /tmp/drift-baseline.md"
+          if [ -z "$EXISTING_ISSUE_NUMBER" ] && [ -f /tmp/drift-baseline-cache.json ]; then
+            BASELINE_ARGS="--baseline /tmp/drift-baseline-cache.json $BASELINE_ARGS"
+          fi
           pnpm exec tsx --conditions=react-server scripts/ops/curriculum-drift-audit.ts \
-            --baseline-markdown /tmp/drift-baseline.md \
+            $BASELINE_ARGS \
             --out-json /tmp/drift-audit.json \
             --out-md /tmp/drift-audit.md
+          cp /tmp/drift-audit.json /tmp/drift-baseline-cache.json
+
+      - name: Save ETag baseline cache
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/drift-baseline-cache.json
+          key: curriculum-drift-baseline-${{ github.run_id }}
 
       - name: Create or update single maintenance GitHub issue
         env:

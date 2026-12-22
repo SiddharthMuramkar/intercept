@@ -1,6 +1,6 @@
 import type { TutorToolCall, TutorUsage } from "@/core/ports/tutor-model";
 import { parseStoredCitations } from "@/core/rag/citations";
-import type { RetrievalFallbackNotice, TutorCitation } from "@/core/rag/types";
+import type { RagPromptChunk, RetrievalFallbackNotice, TutorCitation } from "@/core/rag/types";
 import type { TutorWidgetCommand, WidgetStateSnapshot } from "@/widgets/contract";
 
 export type TutorScopeType = "lesson" | "test_debrief" | "drill_debrief" | "mock_debrief";
@@ -54,6 +54,7 @@ export interface TutorMessageRecord {
   readonly toolCallId: string | null;
   readonly widgetSnapshot: WidgetStateSnapshot | null;
   readonly escalatedFromSimplerView: boolean;
+  readonly ragChunks?: readonly RagPromptChunk[] | null;
   readonly citations: readonly unknown[];
   readonly finishReason: string | null;
   readonly promptTokens: number | null;

@@ -8,12 +8,7 @@ import {
   isOptionOrder,
   type OptionOrder,
 } from "@/core/assessment/option-order";
-import {
-  type ConceptMemory,
-  newConceptMemory,
-  retrievability,
-  reviewConcept,
-} from "@/core/memory/fsrs-review";
+import { type ConceptMemory, newConceptMemory, reviewConcept } from "@/core/memory/fsrs-review";
 import {
   applyMisconceptionObservation,
   type MisconceptionObservation,
@@ -26,8 +21,6 @@ import {
   ACTIVE_BLUEPRINT_VERSION,
   assembleMockExam,
   buildMockExamReport,
-  computeDomainWeightedRetention,
-  computeReadinessSnapshot,
   type ExamDomainId,
   type ExamScenarioId,
   MOCK_EXAM_DURATION_MINUTES,
@@ -38,13 +31,13 @@ import {
   type MockSessionStatus,
   type MockSittingMode,
 } from "@/core/mock-exam";
-import type { MockExamReportSummary, ReadinessSnapshot } from "@/core/mock-exam/scoring";
+import type { MockExamReportSummary } from "@/core/mock-exam/scoring";
 import type { Clock } from "@/core/ports/clock";
 import type { AppDb } from "@/db/client";
+import { loadReadinessSnapshotTx } from "@/db/repositories/readiness";
 import { type AppTransaction, withLearnerTx } from "@/db/rls";
 import {
   conceptReviewLog,
-  concepts,
   learnerConceptState,
   learnerItemExposure,
   learnerMisconceptionEvents,
@@ -95,13 +88,12 @@ export interface MockExamServiceDeps {
 }
 
 const MS_PER_HOUR = 3_600_000;
-const DOMAIN_BY_NUMBER: Readonly<Record<number, ExamDomainId>> = {
-  1: "D1",
-  2: "D2",
-  3: "D3",
-  4: "D4",
-  5: "D5",
-};
+const OBSERVATION_EVENT_TYPES = new Set([
+  "observed",
+  "reactivated",
+  "regressed",
+  "inferred_observed",
+]);
 
 async function lockLearnerAssessment(tx: AppTransaction, learnerId: string): Promise<void> {
   await tx.execute(
@@ -174,107 +166,6 @@ function buildPoolDescriptors(
     });
   }
   return descriptors;
-}
-
-async function computeLearnerWeightedRetention(
-  tx: AppTransaction,
-  learnerId: string,
-  now: Date,
-): Promise<number | null> {
-  const rows = await tx
-    .select({
-      examDomain: concepts.examDomain,
-      reps: learnerConceptState.reps,
-      stability: learnerConceptState.stability,
-      stabilityFast: learnerConceptState.stabilityFast,
-      difficulty: learnerConceptState.difficulty,
-      lastReviewAt: learnerConceptState.lastReviewAt,
-    })
-    .from(learnerConceptState)
-    .innerJoin(concepts, eq(concepts.conceptId, learnerConceptState.conceptId))
-    .where(eq(learnerConceptState.learnerId, learnerId));
-
-  if (rows.length === 0) return null;
-
-  const entries = await Promise.all(
-    rows.map(async (row) => {
-      const domain = DOMAIN_BY_NUMBER[row.examDomain];
-      if (!domain) return null;
-      const r = await retrievability(
-        {
-          reps: row.reps,
-          stability: row.stability,
-          stabilityFast: row.stabilityFast,
-          difficulty: row.difficulty,
-          lastReviewAt: row.lastReviewAt,
-        },
-        now,
-      );
-      return { examDomain: domain, retrievability: r };
-    }),
-  );
-
-  return computeDomainWeightedRetention(
-    entries.filter((e): e is { examDomain: ExamDomainId; retrievability: number } => e !== null),
-  );
-}
-
-async function loadReadinessSnapshotTx(
-  tx: AppTransaction,
-  learnerId: string,
-  now: Date,
-): Promise<ReadinessSnapshot> {
-  const finalizedSessions = await tx
-    .select()
-    .from(mockExamSessions)
-    .where(
-      and(eq(mockExamSessions.learnerId, learnerId), ne(mockExamSessions.status, "in_progress")),
-    )
-    .orderBy(asc(mockExamSessions.finalizedAt));
-
-  const strictIds = finalizedSessions
-    .filter((s) => s.mode === "strict")
-    .map((s) => s.mockSessionId);
-
-  const itemsBySession = new Map<string, string[]>();
-  if (strictIds.length > 0) {
-    const itemRows = await tx
-      .select({
-        mockSessionId: mockExamItems.mockSessionId,
-        itemId: mockExamItems.itemId,
-      })
-      .from(mockExamItems)
-      .where(
-        and(
-          eq(mockExamItems.learnerId, learnerId),
-          inArray(mockExamItems.mockSessionId, strictIds),
-        ),
-      );
-    for (const row of itemRows) {
-      const arr = itemsBySession.get(row.mockSessionId) ?? [];
-      arr.push(row.itemId);
-      itemsBySession.set(row.mockSessionId, arr);
-    }
-  }
-
-  const weightedRetention =
-    strictIds.length > 0 ? await computeLearnerWeightedRetention(tx, learnerId, now) : null;
-
-  return computeReadinessSnapshot({
-    sittings: finalizedSessions.map((s) => ({
-      sessionId: s.mockSessionId,
-      mode: s.mode as MockSittingMode,
-      blueprintVersion: s.blueprintVersion,
-      sampledScenarios: s.sampledScenarios as ExamScenarioId[],
-      itemIds: itemsBySession.get(s.mockSessionId) ?? [],
-      simulatedReadinessScore: s.simulatedReadinessScore,
-      weightedAccuracy: s.weightedAccuracy,
-      finalizedAt: s.finalizedAt ?? s.startedAt,
-    })),
-    now,
-    activeBlueprintVersion: ACTIVE_BLUEPRINT_VERSION,
-    weightedRetention,
-  });
 }
 
 async function inProgressViewTx(
@@ -423,6 +314,37 @@ async function finalizeMockSessionTx(
     gradedByItem.set(row.itemId, { ...result, key });
   }
 
+  // Track which Exam Scenarios the Learner has already been reviewed on per Concept
+  // so Easy novel-transfer credit only triggers on a truly novel Exam Scenario.
+  const touchedPrimaryConcepts = [
+    ...new Set([...gradedByItem.values()].map((g) => g.key.primaryConceptId)),
+  ];
+  const seenScenariosByConcept = new Map<string, Set<string>>();
+  if (touchedPrimaryConcepts.length > 0) {
+    const priorConceptLogs = await tx
+      .select({
+        conceptId: conceptReviewLog.conceptId,
+        sourceItemId: conceptReviewLog.sourceItemId,
+      })
+      .from(conceptReviewLog)
+      .where(
+        and(
+          eq(conceptReviewLog.learnerId, learnerId),
+          inArray(conceptReviewLog.conceptId, touchedPrimaryConcepts),
+        ),
+      );
+    for (const row of priorConceptLogs) {
+      const scenarioId = catalog.getPublicItem(row.sourceItemId)?.scenarioId;
+      if (!scenarioId) continue;
+      let set = seenScenariosByConcept.get(row.conceptId);
+      if (!set) {
+        set = new Set<string>();
+        seenScenariosByConcept.set(row.conceptId, set);
+      }
+      set.add(scenarioId);
+    }
+  }
+
   const changedConcepts = new Set<string>();
   const touchedCodes = new Set<string>();
   const reviewLogRows: (typeof conceptReviewLog.$inferInsert)[] = [];
@@ -432,6 +354,7 @@ async function finalizeMockSessionTx(
     conceptId: string,
     role: "primary" | "secondary",
     itemId: string,
+    scenarioId: string,
     review: {
       rating: 1 | 2 | 3 | 4;
       isCorrect: boolean;
@@ -448,6 +371,12 @@ async function finalizeMockSessionTx(
     });
     memories.set(conceptId, outcome.next);
     changedConcepts.add(conceptId);
+    let scenarios = seenScenariosByConcept.get(conceptId);
+    if (!scenarios) {
+      scenarios = new Set<string>();
+      seenScenariosByConcept.set(conceptId, scenarios);
+    }
+    scenarios.add(scenarioId);
     reviewLogRows.push({
       learnerId,
       conceptId,
@@ -474,6 +403,8 @@ async function finalizeMockSessionTx(
     if (!g) continue;
 
     const lastAt = lastAnsweredByItem.get(row.itemId);
+    const seenScenarios = seenScenariosByConcept.get(g.key.primaryConceptId);
+    const isNovelScenario = !seenScenarios?.has(row.scenarioId);
     const decision = mapObjectiveRating({
       isCorrect: g.isCorrect,
       isFlagged: row.flagged,
@@ -482,18 +413,25 @@ async function finalizeMockSessionTx(
         : null,
       context: "mock_exam",
       priorConceptReps: memories.get(g.key.primaryConceptId)?.reps ?? 0,
+      isNovelScenario,
     });
     const rating = decision.rating as 1 | 2 | 3 | 4;
     const fastOnly = g.isCorrect && decision.sameItemWithin24h;
 
-    const primaryOutcome = await applyReview(g.key.primaryConceptId, "primary", row.itemId, {
-      rating,
-      isCorrect: g.isCorrect,
-      isNovelTransfer: decision.isNovelTransfer,
-      fastOnly,
-    });
+    const primaryOutcome = await applyReview(
+      g.key.primaryConceptId,
+      "primary",
+      row.itemId,
+      row.scenarioId,
+      {
+        rating,
+        isCorrect: g.isCorrect,
+        isNovelTransfer: decision.isNovelTransfer,
+        fastOnly,
+      },
+    );
     for (const secConceptId of g.secondaryAgainConceptIds) {
-      await applyReview(secConceptId, "secondary", row.itemId, {
+      await applyReview(secConceptId, "secondary", row.itemId, row.scenarioId, {
         rating: 1,
         isCorrect: false,
         isNovelTransfer: false,
@@ -626,8 +564,7 @@ async function finalizeMockSessionTx(
       streak: record.streak,
       firstObservedAt: prior?.firstObservedAt ?? finalizedAt,
       lastObservedAt: eventRows.some(
-        (e) =>
-          e.code === code && e.eventType !== "streak_progress" && e.eventType !== "streak_reset",
+        (e) => e.code === code && OBSERVATION_EVENT_TYPES.has(e.eventType),
       )
         ? finalizedAt
         : (prior?.lastObservedAt ?? finalizedAt),

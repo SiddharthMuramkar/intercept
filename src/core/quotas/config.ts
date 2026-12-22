@@ -14,8 +14,28 @@ export const DEFAULT_UNAUTH_IP_RATE_LIMIT_PER_MINUTE = 30;
 export const UNAUTH_IP_WINDOW_MS = 60 * 1_000;
 export const DEFAULT_UNAUTH_IP_LRU_MAX_ENTRIES = 10_000;
 
-/** Conservative micro-USD estimate per Parallel v1 `mode: "fast"` call ($0.005). */
-export const PARALLEL_ESTIMATED_CALL_COST_MICRO_USD = 5_000n;
+/**
+ * Parallel v1 pricing:
+ * - Search: $1 / 1K requests base (1_000n micro-USD covering up to 10 results)
+ *   + $0.10 / 1K (100n micro-USD) per extra result beyond 10.
+ * - Extract: $1 / 1K URLs (1_000n micro-USD × URL count).
+ */
+export const PARALLEL_SEARCH_BASE_COST_MICRO_USD = 1_000n;
+export const PARALLEL_SEARCH_EXTRA_RESULT_COST_MICRO_USD = 100n;
+export const PARALLEL_EXTRACT_PER_URL_COST_MICRO_USD = 1_000n;
+
+export function computeParallelSearchCostMicroUsd(resultCount = 0): bigint {
+  const extraResults = Math.max(0, Math.floor(resultCount) - 10);
+  return (
+    PARALLEL_SEARCH_BASE_COST_MICRO_USD +
+    BigInt(extraResults) * PARALLEL_SEARCH_EXTRA_RESULT_COST_MICRO_USD
+  );
+}
+
+export function computeParallelExtractCostMicroUsd(urlCount = 1): bigint {
+  const billedUrls = Math.max(0, Math.floor(urlCount));
+  return BigInt(billedUrls) * PARALLEL_EXTRACT_PER_URL_COST_MICRO_USD;
+}
 
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
   if (!raw || raw.trim().length === 0) return fallback;

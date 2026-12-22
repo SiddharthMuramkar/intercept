@@ -1,0 +1,15 @@
+## Everyday Analogy: The Bank Teller Window
+
+A support agent is like a bank teller who handles everyday requests quickly but must follow strict vault rules:
+
+- **PreToolUse hooks** are the automatic vault lock that checks ID and the $500 withdrawal limit *before* cash leaves the drawer—never just a sticky note reminding the teller to be careful.
+- **PostToolUse normalization** translates cryptic receipt codes from old back-office systems into plain, consistent fields before the teller reads them.
+- **Pinned case facts** are the index card taped beside the monitor with the exact order number, dollar amount, and date so nothing blurs during a long call.
+- **Structured escalation handoffs** are the crisp transfer sheet handed to a manager who has never heard the phone call—exact facts, actions already tried, and why the transfer happened.
+
+## Quick Synthesis Checklist
+
+1. **Enforce identity and policy limits in code/hooks**, not prompt reminders.
+2. **Return structured MCP errors** (`errorCategory`, `isRetryable`) and never label zero matches as failures.
+3. **Keep toolsets tight and pin exact facts** outside rolling conversation summaries.
+4. **Escalate on explicit triggers and policy gaps**, never on raw frustration alone, with a complete summary payload.

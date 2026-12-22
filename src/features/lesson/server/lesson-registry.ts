@@ -150,6 +150,36 @@ import { lessonMeta as lesson56Meta } from "@/curriculum/public/lessons/topic-5-
 import { runtimeNotes as lesson56RuntimeNotes } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-6/runtime-notes";
 import Lesson56SimplerProse from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-6/simpler-view.mdx";
 import { widgetConfig as lesson56WidgetConfig } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-6/widget.config";
+import Lesson61Prose from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-1/lesson.mdx";
+import { lessonMeta as lesson61Meta } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-1/meta";
+import { runtimeNotes as lesson61RuntimeNotes } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-1/runtime-notes";
+import Lesson61SimplerProse from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-1/simpler-view.mdx";
+import { widgetConfig as lesson61WidgetConfig } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-1/widget.config";
+import Lesson62Prose from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-2/lesson.mdx";
+import { lessonMeta as lesson62Meta } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-2/meta";
+import { runtimeNotes as lesson62RuntimeNotes } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-2/runtime-notes";
+import Lesson62SimplerProse from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-2/simpler-view.mdx";
+import { widgetConfig as lesson62WidgetConfig } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-2/widget.config";
+import Lesson63Prose from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-3/lesson.mdx";
+import { lessonMeta as lesson63Meta } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-3/meta";
+import { runtimeNotes as lesson63RuntimeNotes } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-3/runtime-notes";
+import Lesson63SimplerProse from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-3/simpler-view.mdx";
+import { widgetConfig as lesson63WidgetConfig } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-3/widget.config";
+import Lesson64Prose from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-4/lesson.mdx";
+import { lessonMeta as lesson64Meta } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-4/meta";
+import { runtimeNotes as lesson64RuntimeNotes } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-4/runtime-notes";
+import Lesson64SimplerProse from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-4/simpler-view.mdx";
+import { widgetConfig as lesson64WidgetConfig } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-4/widget.config";
+import Lesson65Prose from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-5/lesson.mdx";
+import { lessonMeta as lesson65Meta } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-5/meta";
+import { runtimeNotes as lesson65RuntimeNotes } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-5/runtime-notes";
+import Lesson65SimplerProse from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-5/simpler-view.mdx";
+import { widgetConfig as lesson65WidgetConfig } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-5/widget.config";
+import Lesson66Prose from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-6/lesson.mdx";
+import { lessonMeta as lesson66Meta } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-6/meta";
+import { runtimeNotes as lesson66RuntimeNotes } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-6/runtime-notes";
+import Lesson66SimplerProse from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-6/simpler-view.mdx";
+import { widgetConfig as lesson66WidgetConfig } from "@/curriculum/public/lessons/topic-6-exam-scenarios/lesson-6-6/widget.config";
 import {
   type LessonMeta,
   LessonMetaSchema,
@@ -398,6 +428,48 @@ const LESSONS: Readonly<Record<string, RegisteredLesson>> = {
     runtimeNotes: lesson56RuntimeNotes,
     Prose: Lesson56Prose,
     SimplerProse: Lesson56SimplerProse,
+  }),
+  [lesson61Meta.lessonId]: register({
+    meta: lesson61Meta,
+    widgetConfig: lesson61WidgetConfig,
+    runtimeNotes: lesson61RuntimeNotes,
+    Prose: Lesson61Prose,
+    SimplerProse: Lesson61SimplerProse,
+  }),
+  [lesson62Meta.lessonId]: register({
+    meta: lesson62Meta,
+    widgetConfig: lesson62WidgetConfig,
+    runtimeNotes: lesson62RuntimeNotes,
+    Prose: Lesson62Prose,
+    SimplerProse: Lesson62SimplerProse,
+  }),
+  [lesson63Meta.lessonId]: register({
+    meta: lesson63Meta,
+    widgetConfig: lesson63WidgetConfig,
+    runtimeNotes: lesson63RuntimeNotes,
+    Prose: Lesson63Prose,
+    SimplerProse: Lesson63SimplerProse,
+  }),
+  [lesson64Meta.lessonId]: register({
+    meta: lesson64Meta,
+    widgetConfig: lesson64WidgetConfig,
+    runtimeNotes: lesson64RuntimeNotes,
+    Prose: Lesson64Prose,
+    SimplerProse: Lesson64SimplerProse,
+  }),
+  [lesson65Meta.lessonId]: register({
+    meta: lesson65Meta,
+    widgetConfig: lesson65WidgetConfig,
+    runtimeNotes: lesson65RuntimeNotes,
+    Prose: Lesson65Prose,
+    SimplerProse: Lesson65SimplerProse,
+  }),
+  [lesson66Meta.lessonId]: register({
+    meta: lesson66Meta,
+    widgetConfig: lesson66WidgetConfig,
+    runtimeNotes: lesson66RuntimeNotes,
+    Prose: Lesson66Prose,
+    SimplerProse: Lesson66SimplerProse,
   }),
 };
 

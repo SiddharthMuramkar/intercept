@@ -1,0 +1,16 @@
+## Everyday Analogy: The Accounts Payable Mailroom
+
+Structured data extraction is like sorting paper invoices onto exact database trays:
+
+- **A JSON schema is the tray divider** (it keeps numbers in the number slot and dates in the date slot—it *cannot* tell if the vendor added two line items wrong).
+- **Nullable fields prevent guessing:** If a receipt has no PO number, leaving the tray empty (`null`) beats writing a fake number just to fill the box.
+- **`"other"` + detail note** keeps weird charges from getting shoved into the wrong accounting folder.
+- **Targeted retries vs stopping:** Ask the clerk to recount a math typo using the original receipt and red-pen note—do *not* tell them to keep staring at a blank corner hoping a missing PO number magically appears.
+- **Batch mailroom + spot-checks:** Correlate overnight stacks by tracking stamp (`custom_id`), test instructions on 10 sample sheets first, measure accuracy per document type, and randomly spot-check even "high-confidence" trays.
+
+## Quick Synthesis Checklist
+
+1. **Force schema syntax AND add semantic cross-checks** (`calculated_total` vs `stated_total`, `conflict_detected`).
+2. **Use nullable fields + `"other"` with detail**; stop retrying immediately when source data is genuinely absent.
+3. **Include source doc + failed JSON + validation errors** on bounded retries and log `detected_pattern`.
+4. **Key Message Batches by `custom_id`, segment accuracy by doc type/field, calibrate thresholds on labeled sets, and audit high-confidence records via stratified sampling**.

@@ -29,6 +29,12 @@ import { itemKeys as lesson53ItemKeys } from "@/curriculum/keys/tests/topic-5-co
 import { itemKeys as lesson54ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-4";
 import { itemKeys as lesson55ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-5";
 import { itemKeys as lesson56ItemKeys } from "@/curriculum/keys/tests/topic-5-context-reliability/lesson-5-6";
+import { itemKeys as lesson61ItemKeys } from "@/curriculum/keys/tests/topic-6-exam-scenarios/lesson-6-1";
+import { itemKeys as lesson62ItemKeys } from "@/curriculum/keys/tests/topic-6-exam-scenarios/lesson-6-2";
+import { itemKeys as lesson63ItemKeys } from "@/curriculum/keys/tests/topic-6-exam-scenarios/lesson-6-3";
+import { itemKeys as lesson64ItemKeys } from "@/curriculum/keys/tests/topic-6-exam-scenarios/lesson-6-4";
+import { itemKeys as lesson65ItemKeys } from "@/curriculum/keys/tests/topic-6-exam-scenarios/lesson-6-5";
+import { itemKeys as lesson66ItemKeys } from "@/curriculum/keys/tests/topic-6-exam-scenarios/lesson-6-6";
 import { publicItems as lesson11PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-1";
 import { publicItems as lesson12PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-2";
 import { publicItems as lesson13PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-3";
@@ -59,6 +65,12 @@ import { publicItems as lesson53PublicItems } from "@/curriculum/public/items/te
 import { publicItems as lesson54PublicItems } from "@/curriculum/public/items/tests/topic-5-context-reliability/lesson-5-4";
 import { publicItems as lesson55PublicItems } from "@/curriculum/public/items/tests/topic-5-context-reliability/lesson-5-5";
 import { publicItems as lesson56PublicItems } from "@/curriculum/public/items/tests/topic-5-context-reliability/lesson-5-6";
+import { publicItems as lesson61PublicItems } from "@/curriculum/public/items/tests/topic-6-exam-scenarios/lesson-6-1";
+import { publicItems as lesson62PublicItems } from "@/curriculum/public/items/tests/topic-6-exam-scenarios/lesson-6-2";
+import { publicItems as lesson63PublicItems } from "@/curriculum/public/items/tests/topic-6-exam-scenarios/lesson-6-3";
+import { publicItems as lesson64PublicItems } from "@/curriculum/public/items/tests/topic-6-exam-scenarios/lesson-6-4";
+import { publicItems as lesson65PublicItems } from "@/curriculum/public/items/tests/topic-6-exam-scenarios/lesson-6-5";
+import { publicItems as lesson66PublicItems } from "@/curriculum/public/items/tests/topic-6-exam-scenarios/lesson-6-6";
 import { MISCONCEPTIONS } from "@/curriculum/registries";
 import { type AssessmentCatalog, createAssessmentCatalog } from "./catalog";
 
@@ -100,6 +112,12 @@ export const REGISTERED_PUBLIC_ITEM_SETS: readonly (readonly unknown[])[] = [
   lesson54PublicItems,
   lesson55PublicItems,
   lesson56PublicItems,
+  lesson61PublicItems,
+  lesson62PublicItems,
+  lesson63PublicItems,
+  lesson64PublicItems,
+  lesson65PublicItems,
+  lesson66PublicItems,
 ];
 export const REGISTERED_KEY_SETS: readonly (readonly unknown[])[] = [
   lesson11ItemKeys,
@@ -132,6 +150,12 @@ export const REGISTERED_KEY_SETS: readonly (readonly unknown[])[] = [
   lesson54ItemKeys,
   lesson55ItemKeys,
   lesson56ItemKeys,
+  lesson61ItemKeys,
+  lesson62ItemKeys,
+  lesson63ItemKeys,
+  lesson64ItemKeys,
+  lesson65ItemKeys,
+  lesson66ItemKeys,
 ];
 
 let cached: AssessmentCatalog | null = null;

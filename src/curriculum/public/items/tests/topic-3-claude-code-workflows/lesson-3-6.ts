@@ -17,7 +17,7 @@ export const publicItems: readonly AssessmentItemPublic[] = [
     },
     stem: "Which command fix ensures non-interactive exit, schema-validated findings, and safe error detection before reading output?",
     options: {
-      A: "Add `-p --output-format json --json-schema '...' --permission-mode dontAsk`, then assert `! .is_error` before reading `.structured_output`.",
+      A: "Add `-p --output-format json --json-schema '...' --permission-mode dontAsk`; assert `! .is_error` before `.structured_output`.",
       B: "Set `CLAUDE_HEADLESS=true` and pass `--batch --format strict` so the interactive prompt automatically prints JSON arrays.",
       C: "Keep the existing invocation and pipe `yes |` into stdin so the runner approves prompts automatically until the job exits.",
       D: 'Check only `.subtype == "success"` with `jq` after running `--output-format text`, ignoring `.is_error` because API errors exit early.',
@@ -38,7 +38,7 @@ export const publicItems: readonly AssessmentItemPublic[] = [
       A: "`--bare` automatically enforces a 5-turn limit, so the only bug is omitting `CLAUDE_MAX_TOKENS` in the GitHub workflow env.",
       B: "`--settings ci-hooks.json` overrides `--bare` automatically, so the pipeline only needs `bypassPermissions` to finish faster.",
       C: "`--max-turns` and `--max-budget-usd` are deprecated aliases replaced by `--output-format stream-json` in headless print mode.",
-      D: "`--bare` skips hooks passed via `--settings` (and ignores OAuth), and missing `--max-turns`/`--max-budget-usd` leaves loops and spend uncapped.",
+      D: "`--bare` skips `--settings` hooks (and OAuth); omitting `--max-turns`/`--max-budget-usd` leaves spend uncapped.",
     },
     status: "verified",
     contentVersion: 1,

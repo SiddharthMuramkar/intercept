@@ -1,0 +1,9 @@
+## The Simple Version
+
+1. **Where to save team rules:** Put shared standards in git (`./CLAUDE.md` or `.claude/CLAUDE.md`). `~/.claude/CLAUDE.md` is only for *your* laptop.
+2. **Three tools, three jobs (v1.2):**
+   - **Preferences** ("use named exports") → `CLAUDE.md`
+   - **Hard bans** ("never read `.env` or run `aws`") → `permissions.deny` in `settings.json`
+   - **Must-run checks** ("always format after editing") → Hooks
+3. **Permission order:** `deny` always beats `ask`, and `ask` always beats `allow`—even across different files.
+4. **Two quick traps:** `~/.claude.json` ignores permissions/hooks, and `@import` loads files *at startup* instead of waiting until needed.

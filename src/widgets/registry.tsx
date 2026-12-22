@@ -5,6 +5,10 @@ import { engine as agentLoopStepper } from "@/widgets/engines/agent-loop-stepper
 import { AgentLoopStepperView } from "@/widgets/engines/agent-loop-stepper/view";
 import { engine as batchVsRealtimeCalculator } from "@/widgets/engines/batch-vs-realtime-calculator/engine";
 import { BatchVsRealtimeCalculatorView } from "@/widgets/engines/batch-vs-realtime-calculator/view";
+import { engine as ciPipelineSimulator } from "@/widgets/engines/ci-pipeline-simulator/engine";
+import { CiPipelineSimulatorView } from "@/widgets/engines/ci-pipeline-simulator/view";
+import { engine as claudeConfigCascade } from "@/widgets/engines/claude-config-cascade/engine";
+import { ClaudeConfigCascadeView } from "@/widgets/engines/claude-config-cascade/view";
 import { engine as contextWindowBudgeter } from "@/widgets/engines/context-window-budgeter/engine";
 import { ContextWindowBudgeterView } from "@/widgets/engines/context-window-budgeter/view";
 import { engine as hookLifecycleSandbox } from "@/widgets/engines/hook-lifecycle-sandbox/engine";
@@ -50,6 +54,8 @@ const MODULES: Partial<Record<WidgetEngineId, WidgetModule>> = {
   "hook-lifecycle-sandbox": { engine: hookLifecycleSandbox, View: HookLifecycleSandboxView },
   "tool-schema-workbench": { engine: toolSchemaWorkbench, View: ToolSchemaWorkbenchView },
   "mcp-protocol-inspector": { engine: mcpProtocolInspector, View: McpProtocolInspectorView },
+  "claude-config-cascade": { engine: claudeConfigCascade, View: ClaudeConfigCascadeView },
+  "ci-pipeline-simulator": { engine: ciPipelineSimulator, View: CiPipelineSimulatorView },
   "prompt-output-comparator": {
     engine: promptOutputComparator,
     View: PromptOutputComparatorView,

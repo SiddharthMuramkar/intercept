@@ -60,6 +60,36 @@ import { lessonMeta as lesson25Meta } from "@/curriculum/public/lessons/topic-2-
 import { runtimeNotes as lesson25RuntimeNotes } from "@/curriculum/public/lessons/topic-2-tool-design-mcp/lesson-2-5/runtime-notes";
 import Lesson25SimplerProse from "@/curriculum/public/lessons/topic-2-tool-design-mcp/lesson-2-5/simpler-view.mdx";
 import { widgetConfig as lesson25WidgetConfig } from "@/curriculum/public/lessons/topic-2-tool-design-mcp/lesson-2-5/widget.config";
+import Lesson31Prose from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-1/lesson.mdx";
+import { lessonMeta as lesson31Meta } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-1/meta";
+import { runtimeNotes as lesson31RuntimeNotes } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-1/runtime-notes";
+import Lesson31SimplerProse from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-1/simpler-view.mdx";
+import { widgetConfig as lesson31WidgetConfig } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-1/widget.config";
+import Lesson32Prose from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-2/lesson.mdx";
+import { lessonMeta as lesson32Meta } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-2/meta";
+import { runtimeNotes as lesson32RuntimeNotes } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-2/runtime-notes";
+import Lesson32SimplerProse from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-2/simpler-view.mdx";
+import { widgetConfig as lesson32WidgetConfig } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-2/widget.config";
+import Lesson33Prose from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-3/lesson.mdx";
+import { lessonMeta as lesson33Meta } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-3/meta";
+import { runtimeNotes as lesson33RuntimeNotes } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-3/runtime-notes";
+import Lesson33SimplerProse from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-3/simpler-view.mdx";
+import { widgetConfig as lesson33WidgetConfig } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-3/widget.config";
+import Lesson34Prose from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-4/lesson.mdx";
+import { lessonMeta as lesson34Meta } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-4/meta";
+import { runtimeNotes as lesson34RuntimeNotes } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-4/runtime-notes";
+import Lesson34SimplerProse from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-4/simpler-view.mdx";
+import { widgetConfig as lesson34WidgetConfig } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-4/widget.config";
+import Lesson35Prose from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-5/lesson.mdx";
+import { lessonMeta as lesson35Meta } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-5/meta";
+import { runtimeNotes as lesson35RuntimeNotes } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-5/runtime-notes";
+import Lesson35SimplerProse from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-5/simpler-view.mdx";
+import { widgetConfig as lesson35WidgetConfig } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-5/widget.config";
+import Lesson36Prose from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-6/lesson.mdx";
+import { lessonMeta as lesson36Meta } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-6/meta";
+import { runtimeNotes as lesson36RuntimeNotes } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-6/runtime-notes";
+import Lesson36SimplerProse from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-6/simpler-view.mdx";
+import { widgetConfig as lesson36WidgetConfig } from "@/curriculum/public/lessons/topic-3-claude-code-workflows/lesson-3-6/widget.config";
 import Lesson41Prose from "@/curriculum/public/lessons/topic-4-prompt-structured-output/lesson-4-1/lesson.mdx";
 import { lessonMeta as lesson41Meta } from "@/curriculum/public/lessons/topic-4-prompt-structured-output/lesson-4-1/meta";
 import { runtimeNotes as lesson41RuntimeNotes } from "@/curriculum/public/lessons/topic-4-prompt-structured-output/lesson-4-1/runtime-notes";
@@ -242,6 +272,48 @@ const LESSONS: Readonly<Record<string, RegisteredLesson>> = {
     runtimeNotes: lesson25RuntimeNotes,
     Prose: Lesson25Prose,
     SimplerProse: Lesson25SimplerProse,
+  }),
+  [lesson31Meta.lessonId]: register({
+    meta: lesson31Meta,
+    widgetConfig: lesson31WidgetConfig,
+    runtimeNotes: lesson31RuntimeNotes,
+    Prose: Lesson31Prose,
+    SimplerProse: Lesson31SimplerProse,
+  }),
+  [lesson32Meta.lessonId]: register({
+    meta: lesson32Meta,
+    widgetConfig: lesson32WidgetConfig,
+    runtimeNotes: lesson32RuntimeNotes,
+    Prose: Lesson32Prose,
+    SimplerProse: Lesson32SimplerProse,
+  }),
+  [lesson33Meta.lessonId]: register({
+    meta: lesson33Meta,
+    widgetConfig: lesson33WidgetConfig,
+    runtimeNotes: lesson33RuntimeNotes,
+    Prose: Lesson33Prose,
+    SimplerProse: Lesson33SimplerProse,
+  }),
+  [lesson34Meta.lessonId]: register({
+    meta: lesson34Meta,
+    widgetConfig: lesson34WidgetConfig,
+    runtimeNotes: lesson34RuntimeNotes,
+    Prose: Lesson34Prose,
+    SimplerProse: Lesson34SimplerProse,
+  }),
+  [lesson35Meta.lessonId]: register({
+    meta: lesson35Meta,
+    widgetConfig: lesson35WidgetConfig,
+    runtimeNotes: lesson35RuntimeNotes,
+    Prose: Lesson35Prose,
+    SimplerProse: Lesson35SimplerProse,
+  }),
+  [lesson36Meta.lessonId]: register({
+    meta: lesson36Meta,
+    widgetConfig: lesson36WidgetConfig,
+    runtimeNotes: lesson36RuntimeNotes,
+    Prose: Lesson36Prose,
+    SimplerProse: Lesson36SimplerProse,
   }),
   [lesson41Meta.lessonId]: register({
     meta: lesson41Meta,

@@ -1,0 +1,25 @@
+## Path-Specific Rules (`.claude/rules/`) for Conditional Loading
+
+Putting every specialized convention into root `CLAUDE.md` wastes context tokens on unrelated edits. And subdirectory `CLAUDE.md` (<WidgetRef kind="node" id="node_local">Subdirectory CLAUDE.md</WidgetRef>) only works when files cluster inside one directory. For **scattered** files—colocated `*.spec.tsx` specs, route handlers, or SQL migrations across packages—use `.claude/rules/*.md` with YAML `paths:` glob arrays (<WidgetRef kind="node" id="node_project">.claude/rules/ (paths:)</WidgetRef>).
+
+### 1. Frontmatter Anatomy
+
+```yaml
+---
+paths:
+  - "**/*.spec.tsx"
+  - "packages/*/migrations/**/*.sql"
+---
+```
+
+See the full rule file in <WidgetRef kind="lines" fileId="testing-rule.md" startLine={1} endLine={8}>testing-rule.md</WidgetRef>. Project rules anchor at the directory containing `.claude/`, while personal rules in <WidgetRef kind="node" id="node_user">~/.claude/rules/</WidgetRef> anchor at the primary working directory.
+
+### 2. Three Subtle Pitfalls
+
+1. **Silent YAML failure:** If the YAML block between `---` fails to parse, Claude Code **drops the filter and loads the rule unconditionally at session start**. Verify with `claude --debug`.
+2. **Bulk shell mutations skip lazy loading:** Built-in `Read`, `Write`, and `Edit` (plus single-file `cat`/`head`) trigger matching rules; `sed -i` does not.
+3. **Compaction asymmetry:** After `/compact`, root `CLAUDE.md` and unscoped rules reload automatically from disk—`paths:` rules wait until a matching file is accessed again.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> to watch every rule flip to `unconditional load`, then fix YAML validity, placement, trigger tool, and compaction awareness (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

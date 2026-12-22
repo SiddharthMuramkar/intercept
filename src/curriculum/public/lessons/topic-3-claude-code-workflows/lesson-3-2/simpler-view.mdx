@@ -1,0 +1,6 @@
+## The Simple Version
+
+1. **Where to save team workflows:** Use `.claude/skills/<name>/SKILL.md` committed in git. Avoid `~/.claude/` for shared workflows (it is personal only).
+2. **Skills replaced standalone commands:** Legacy `.claude/commands/` files still work, but skills win if names clash (`Enterprise > Personal > Project`).
+3. **Keep main chat clean:** Add `context: fork` for noisy tasks, and `disable-model-invocation: true` when only a human should trigger `/name`.
+4. **External uploads are stricter:** Packaged Skills API uploads only accept 6 frontmatter keys.

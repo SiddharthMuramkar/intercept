@@ -30,12 +30,14 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     await pg18?.stop();
   });
 
-  it("idempotently upserts all curriculum Topics, Lessons, Concepts, Misconceptions, and verified Test items with read-only intercept_app access", async () => {
+  it("idempotently upserts all authored Topics, Lessons, Concepts, Misconceptions, and Assessment Items with read-only intercept_app access", async () => {
+    const expectedTopics = baseDataset.topics.length;
     const expectedLessons = baseDataset.lessons.length;
     const expectedItems = baseDataset.items.length;
 
     const first = await syncCurriculumToDatabase(adminClient.db, baseDataset);
-    expect(first.topics.upserted).toBe(6);
+    expect(first.topics.upserted).toBe(expectedTopics);
+    expect(expectedTopics).toBe(6);
     expect(first.lessons.upserted).toBe(expectedLessons);
     expect(expectedLessons).toBeGreaterThanOrEqual(1);
     expect(first.concepts.upserted).toBe(CONCEPT_IDS.length);
@@ -47,7 +49,7 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     // Second run is strictly idempotent with 0 new changes and 0 retirements
     const second = await syncCurriculumToDatabase(adminClient.db, baseDataset);
     expect(second.topics.upserted).toBe(0);
-    expect(second.topics.unchanged).toBe(6);
+    expect(second.topics.unchanged).toBe(expectedTopics);
     expect(second.lessons.unchanged).toBe(expectedLessons);
     expect(second.concepts.unchanged).toBe(CONCEPT_IDS.length);
     expect(second.misconceptions.unchanged).toBe(MISCONCEPTION_IDS.length);
@@ -61,10 +63,9 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     const appMis = await appClient.db.select().from(misconceptions);
     const appItems = await appClient.db.select().from(assessmentItems);
 
-    expect(appTopics).toHaveLength(6);
+    expect(appTopics).toHaveLength(expectedTopics);
     expect(appLessons).toHaveLength(expectedLessons);
-    const lesson11 = appLessons.find((l) => l.lessonId === "lesson-1-1");
-    expect(lesson11?.status).toBe("verified");
+    expect(appLessons.find((l) => l.lessonId === "lesson-1-1")?.status).toBe("verified");
     expect(appConcepts).toHaveLength(CONCEPT_IDS.length);
     expect(appMis).toHaveLength(MISCONCEPTION_IDS.length);
     expect(appItems).toHaveLength(expectedItems);
@@ -86,7 +87,6 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
   });
 
   it("handles contentVersion bumps in place, supersedesId retirement lineage, and soft-retires omitted items with ZERO DELETE statements", async () => {
-    // Add a referencing table mimicking learner_item_exposure FK to prove DELETE would fail if ever attempted
     const rawPool = new Pool({ connectionString: pg18.adminUrl });
     try {
       await rawPool.query(`
@@ -98,10 +98,6 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
         VALUES ('item-test-1-1-01'), ('item-test-1-1-02'), ('item-test-1-1-03'), ('item-test-1-1-04');
       `);
 
-      // Simulate:
-      // 1) Minor typo fix on item-test-1-1-02: bump contentVersion 1 -> 2 on same item_id
-      // 2) Substantive edit on item-test-1-1-01: retire old id and add item-test-1-1-01-v2 with supersedesId
-      // 3) Omit item-test-1-1-04 from dataset completely -> must soft-retire (status = 'retired'), NOT DELETE!
       const item1 = baseDataset.items.find((i) => i.itemId === "item-test-1-1-01");
       const item2 = baseDataset.items.find((i) => i.itemId === "item-test-1-1-02");
       const item3 = baseDataset.items.find((i) => i.itemId === "item-test-1-1-03");

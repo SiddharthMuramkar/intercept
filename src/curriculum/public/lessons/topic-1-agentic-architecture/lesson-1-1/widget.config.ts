@@ -52,6 +52,13 @@ export const widgetConfig: WidgetConfig = {
         field: "guardMaxTokensToolUse",
         expected: true,
       },
+      {
+        code: "PAUSE_TURN_RESUME",
+        description:
+          "stop_reason === 'pause_turn' resumes by re-sending the assistant content unchanged, never as a final answer",
+        field: "pauseTurnHandling",
+        expected: "resume_unchanged",
+      },
     ],
   },
   crossLinkTargets: {
@@ -61,6 +68,8 @@ export const widgetConfig: WidgetConfig = {
       "node_tool_executor",
       "node_tool_result_bundle",
       "node_end_turn_exit",
+      "node_max_tokens_guard",
+      "node_pause_resume",
     ],
     fileIds: ["agent-loop.ts"],
     stepCount: 5,
@@ -70,6 +79,15 @@ export const widgetConfig: WidgetConfig = {
     scenarioLabel: "Freight Dispatch Resolution Agent",
     initialStepIndex: 0,
     maxSafetyIterations: 12,
+    nodes: [
+      { id: "node_model_request", label: "Model Request" },
+      { id: "node_stop_reason_router", label: "stop_reason Router" },
+      { id: "node_tool_executor", label: "Tool Executor" },
+      { id: "node_tool_result_bundle", label: "Single-Turn tool_result Bundle" },
+      { id: "node_end_turn_exit", label: "End Turn Exit" },
+      { id: "node_max_tokens_guard", label: "max_tokens Guard" },
+      { id: "node_pause_resume", label: "pause_turn Resume" },
+    ],
     files: [
       {
         fileId: "agent-loop.ts",
@@ -88,6 +106,9 @@ export const widgetConfig: WidgetConfig = {
           "    const toolBlocks = response.content.filter((b) => b.type === 'tool_use');",
           "    const results = await Promise.all(toolBlocks.map(executeToolSafely));",
           "    messages.push({ role: 'user', content: results }); // All tool_result blocks first",
+          "  }",
+          "  if (response.stop_reason === 'pause_turn') {",
+          "    continue; // Resume: assistant content already appended; add NO new user message",
           "  }",
           "}",
         ],
@@ -134,24 +155,107 @@ export const widgetConfig: WidgetConfig = {
           "Model synthesizes verified tool findings into the final resolution and exits cleanly.",
       },
     ],
+    alternateTraces: {
+      max_tokens: [
+        {
+          stepIndex: 0,
+          nodeId: "node_model_request",
+          title: "Turn 1 — Request a Long Tool Payload",
+          stopReason: null,
+          summary: "The agent asks Claude to file a detailed carrier claim with a large JSON input.",
+        },
+        {
+          stepIndex: 1,
+          nodeId: "node_stop_reason_router",
+          title: "Response Cut Off Mid tool_use",
+          stopReason: "max_tokens",
+          summary:
+            "The output hit the token ceiling while Claude was writing the tool_use input; the JSON is incomplete.",
+        },
+        {
+          stepIndex: 2,
+          nodeId: "node_max_tokens_guard",
+          title: "Decide What To Do With The Truncated Turn",
+          stopReason: "max_tokens",
+          summary:
+            "A guard discards the partial turn; without it the host would try to execute malformed tool input.",
+        },
+        {
+          stepIndex: 3,
+          nodeId: "node_model_request",
+          title: "Retry With A Higher Token Budget",
+          stopReason: null,
+          summary: "The host re-sends the conversation without the partial turn and a larger max_tokens.",
+        },
+        {
+          stepIndex: 4,
+          nodeId: "node_end_turn_exit",
+          title: "Retry Response — stop_reason === 'end_turn'",
+          stopReason: "end_turn",
+          summary: "The complete tool call succeeded and Claude finished the task.",
+        },
+      ],
+      pause_turn: [
+        {
+          stepIndex: 0,
+          nodeId: "node_model_request",
+          title: "Turn 1 — Request With A Server-Side Search Tool",
+          stopReason: null,
+          summary: "The agent asks Claude to research a carrier policy using a server-run web search tool.",
+        },
+        {
+          stepIndex: 1,
+          nodeId: "node_stop_reason_router",
+          title: "Response Ends With stop_reason === 'pause_turn'",
+          stopReason: "pause_turn",
+          summary:
+            "The server-side tool loop hit its iteration cap; the turn is paused, not finished.",
+        },
+        {
+          stepIndex: 2,
+          nodeId: "node_pause_resume",
+          title: "Resume Or Mistake It For A Final Answer",
+          stopReason: "pause_turn",
+          summary:
+            "Correct handling re-sends the assistant content unchanged with no new user message.",
+        },
+        {
+          stepIndex: 3,
+          nodeId: "node_model_request",
+          title: "Continue The Paused Turn",
+          stopReason: null,
+          summary: "Claude picks up the server-side work exactly where it stopped.",
+        },
+        {
+          stepIndex: 4,
+          nodeId: "node_end_turn_exit",
+          title: "Final Response — stop_reason === 'end_turn'",
+          stopReason: "end_turn",
+          summary: "The research completes and Claude exits the loop with the full answer.",
+        },
+      ],
+    },
     presets: {
       reset: {
         stepIndex: 0,
         terminationMode: "stop_reason",
         toolResultBundling: "single_user_turn_first",
         guardMaxTokensToolUse: true,
+        pauseTurnHandling: "resume_unchanged",
       },
       broken: {
         stepIndex: 1,
         terminationMode: "text_presence",
         toolResultBundling: "split_with_prefix_text",
         guardMaxTokensToolUse: false,
+        pauseTurnHandling: "treat_as_end_turn",
       },
       reference_fix: {
         stepIndex: 4,
         terminationMode: "stop_reason",
         toolResultBundling: "single_user_turn_first",
         guardMaxTokensToolUse: true,
+        pauseTurnHandling: "resume_unchanged",
       },
     },
   },

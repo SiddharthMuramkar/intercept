@@ -7,9 +7,9 @@ import type { FullCurriculumDataset } from "@/curriculum/keys-loader";
 import {
   CONCEPT_IDS,
   CONCEPTS,
-  type ExamDomainId,
   EXAM_SCENARIO_IDS,
   EXAM_SCENARIOS,
+  type ExamDomainId,
   type LESSON_IDS,
   MISCONCEPTION_IDS,
   MISCONCEPTIONS,
@@ -381,7 +381,8 @@ describe("Curriculum Verification Engine (`curriculum:verify`)", () => {
     const ext20 = `${base16} w17 w18 w19 w20`;
     expect(computeShingleJaccard(base16, ext20, 5)).toBeCloseTo(0.75, 10);
 
-    const raw = "Check response.stop_reason === 'end_turn' before exiting the autonomous agentic loop!";
+    const raw =
+      "Check response.stop_reason === 'end_turn' before exiting the autonomous agentic loop!";
     const norm = "check response stop reason end turn before exiting the autonomous agentic loop";
     expect(computeShingleJaccard(raw, norm)).toBeGreaterThanOrEqual(0.75);
   });
@@ -525,7 +526,8 @@ describe("Curriculum Verification Engine (`curriculum:verify`)", () => {
       ...item4,
       options: {
         ...item4.options,
-        [wrongLetter4]: "Fine-tune a custom model using LoRA rather than improving tool descriptions.",
+        [wrongLetter4]:
+          "Fine-tune a custom model using LoRA rather than improving tool descriptions.",
       },
     };
     defectiveKeys[4] = {
@@ -533,7 +535,8 @@ describe("Curriculum Verification Engine (`curriculum:verify`)", () => {
       allowOutOfScopeDistractor: {
         options: [wrongLetter4],
         section17TopicIds: [1],
-        reason: "DA-2 distractor intentionally contrasting fine-tuning against proper tool descriptions.",
+        reason:
+          "DA-2 distractor intentionally contrasting fine-tuning against proper tool descriptions.",
       },
     };
 
@@ -591,9 +594,7 @@ describe("Curriculum Verification Engine (`curriculum:verify`)", () => {
 
     // Item 4's explicitly annotated §17 Rule 1 wrong distractor must NOT be flagged!
     expect(
-      report.issues.some(
-        (i) => i.code === "SECTION_17_OUT_OF_SCOPE" && i.target === item4.itemId,
-      ),
+      report.issues.some((i) => i.code === "SECTION_17_OUT_OF_SCOPE" && i.target === item4.itemId),
     ).toBe(false);
   });
 

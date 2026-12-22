@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
 import { startEphemeralPg18 } from "../helpers/pg18-harness";
@@ -70,6 +70,15 @@ async function stopChildProcess(child: ChildProcess): Promise<void> {
 
 export default async function globalSetup() {
   const pg = await startEphemeralPg18({ database: "intercept_e2e" });
+  execFileSync("pnpm", ["curriculum:sync"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      DATABASE_MIGRATION_URL: pg.adminUrl,
+      DATABASE_URL: pg.appUrl,
+    },
+    stdio: "inherit",
+  });
   const appPort = await getFreeLocalhostPort();
   const baseUrl = `http://127.0.0.1:${appPort}`;
 

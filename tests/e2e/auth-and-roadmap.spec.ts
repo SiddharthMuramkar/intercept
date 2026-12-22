@@ -167,6 +167,16 @@ test.describe("Intercept App Shell, WorkOS Auth, RLS & Open 6-Topic Roadmap", ()
       ).toBeVisible();
       await expect(pageA.getByText("Exam Scenario 6: Structured Data Extraction")).toBeVisible();
 
+      // Lesson 1.1 seed appears on the Topic 1 roadmap after curriculum:sync
+      await pageA.goto(`${baseUrl}/topics/topic-1-agentic-architecture`);
+      await expect(pageA.getByTestId("topic-lesson-lesson-1-1")).toBeVisible();
+      await expect(
+        pageA.getByText("Design and implement agentic loops for autonomous task execution"),
+      ).toBeVisible();
+      await expect(pageA.getByTestId("lesson-verified-badge-lesson-1-1")).toContainText(
+        "Verified · 4 Test items",
+      );
+
       // Verify Learner B sees strictly 0 / 36 Lessons (RLS cross-Learner isolation in live UI)
       const pageB = await contextB.newPage();
       await pageB.goto(`${baseUrl}/`);

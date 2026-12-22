@@ -15,5 +15,12 @@ export {
   tutorSessionSummaries,
 } from "./memory";
 export { mockExamItems, mockExamSessions } from "./mock-exam";
+export {
+  globalDailyAiSpend,
+  learnerActiveStreams,
+  learnerDailyUsage,
+  learnerTurnEvents,
+  systemCircuitBreakers,
+} from "./quotas";
 export { ragChunks } from "./rag";
 export { tutorMessages, tutorSessions } from "./tutor";

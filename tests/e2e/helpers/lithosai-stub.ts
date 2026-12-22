@@ -75,21 +75,37 @@ function hasToolResultTail(body: Record<string, unknown>): boolean {
 export async function startLithosAiStub(): Promise<LithosAiStubHandle> {
   const requests: StubCapturedRequest[] = [];
   let abortedCount = 0;
+  let mode: "ok" | "error_402" | "error_500" = "ok";
 
   const server = http.createServer(async (req, res) => {
     const url = req.url ?? "/";
 
     if (req.method === "GET" && url === "/__debug/state") {
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ requests, abortedCount }));
+      res.end(JSON.stringify({ requests, abortedCount, mode }));
       return;
     }
 
     if (req.method === "POST" && url === "/__debug/reset") {
       requests.length = 0;
       abortedCount = 0;
+      mode = "ok";
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (req.method === "POST" && url === "/__debug/mode") {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+        mode: "ok" | "error_402" | "error_500";
+      };
+      mode = parsed.mode;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true, mode }));
       return;
     }
 
@@ -107,6 +123,40 @@ export async function startLithosAiStub(): Promise<LithosAiStubHandle> {
         aborted: false,
       };
       requests.push(record);
+
+      if (mode === "error_402") {
+        res.writeHead(402, {
+          "content-type": "application/json",
+          "x-should-retry": "true",
+        });
+        res.end(
+          JSON.stringify({
+            error: {
+              message: "E2E simulated insufficient account credit",
+              type: "billing_error",
+              code: "insufficient_quota",
+            },
+          }),
+        );
+        return;
+      }
+
+      if (mode === "error_500") {
+        res.writeHead(500, {
+          "content-type": "application/json",
+          "x-should-retry": "false",
+        });
+        res.end(
+          JSON.stringify({
+            error: {
+              message: "E2E simulated LithosAI outage",
+              type: "server_error",
+              code: "internal_error",
+            },
+          }),
+        );
+        return;
+      }
 
       // Non-streaming JSON Schema extraction call used by the pg-boss Learner Memory worker.
       if (body.stream === false) {

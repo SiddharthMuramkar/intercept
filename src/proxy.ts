@@ -3,14 +3,16 @@ import { type NextRequest, NextResponse } from "next/server";
 import { isE2EAuthSeedEnabled } from "@/core/auth/e2e-seed-guard";
 import { evaluateRouteAccess, isPublicPath } from "@/core/auth/policy";
 import type { AuthenticatedIdentity } from "@/core/ports/auth";
+import { isHealthCheckPath } from "@/core/quotas/ip-throttle";
 import { getWorkosRedirectUri } from "@/lib/auth/config";
 import { E2E_SESSION_COOKIE_NAME, verifyE2ESessionCookie } from "@/lib/auth/e2e-session";
+import { checkUnauthIpThrottle } from "@/lib/quotas/proxy-throttle";
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
-  // Public health probe and auth lifecycle endpoints bypass session enforcement.
-  if (pathname === "/api/health" || isPublicPath(pathname)) {
+  // Health liveness/deep probes ALWAYS bypass session enforcement and IP throttling.
+  if (isHealthCheckPath(pathname)) {
     return NextResponse.next();
   }
 
@@ -35,10 +37,29 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     }
   }
 
+  // Throttle public auth endpoints & unauthenticated requests lacking a WorkOS session cookie.
+  if (isPublicPath(pathname)) {
+    const throttled = checkUnauthIpThrottle(request);
+    if (throttled) return throttled;
+    return NextResponse.next();
+  }
+
+  const hasWorkosCookie = request.cookies.has("wos-session");
+  if (!hasWorkosCookie) {
+    const throttled = checkUnauthIpThrottle(request);
+    if (throttled) return throttled;
+  }
+
   const redirectUri = getWorkosRedirectUri();
   const { session, headers, authorizationUrl } = await authkit(request, {
     redirectUri,
   });
+
+  // Also throttle invalid/expired/forged session cookies that resolve to no user.
+  if (!session.user && hasWorkosCookie) {
+    const throttled = checkUnauthIpThrottle(request);
+    if (throttled) return throttled;
+  }
 
   const identity: AuthenticatedIdentity | null = session.user
     ? {

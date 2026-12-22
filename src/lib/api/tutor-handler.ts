@@ -4,6 +4,8 @@ import type { AuthPort } from "@/core/ports/auth";
 import { type Clock, SystemClock } from "@/core/ports/clock";
 import type { SearchPort } from "@/core/ports/search";
 import type { TutorModelPort } from "@/core/ports/tutor-model";
+import { PARALLEL_ESTIMATED_CALL_COST_MICRO_USD, parseQuotaConfig } from "@/core/quotas/config";
+import type { QuotaConfig } from "@/core/quotas/types";
 import type { CircuitBreaker } from "@/core/rag/circuit-breaker";
 import type { RagRetrieverPort } from "@/core/rag/types";
 import {
@@ -19,6 +21,17 @@ import {
 } from "@/core/tutor/types";
 import { validateWidgetSnapshot } from "@/core/tutor/widget-sync";
 import type { AppDb } from "@/db/client";
+import {
+  admitParallelCall,
+  admitTutorTurn,
+  attachStreamLeaseSession,
+  getPublicGlobalAiStatus,
+  heartbeatStreamLease,
+  latchBillingBreaker,
+  recordGlobalAiSpend,
+  refundTutorTurn,
+  releaseStreamLease,
+} from "@/db/repositories/quotas";
 import {
   createPostgresTutorRepository,
   loadFrozenLearnerMemorySnapshot,
@@ -67,6 +80,7 @@ export interface TutorHandlerDeps {
   readonly searchBreaker?: CircuitBreaker;
   readonly maxCompletionTokens?: number;
   readonly enqueueExtraction?: SessionExtractionEnqueueHook;
+  readonly quotaConfig?: QuotaConfig;
 }
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -110,10 +124,15 @@ async function authenticate(deps: TutorHandlerDeps) {
     deps.clock ?? new SystemClock(),
   );
   if (resolved.ok) {
-    return { learnerId: resolved.learner.learnerId, response: null };
+    return {
+      learnerId: resolved.learner.learnerId,
+      workosUserId: resolved.identity.workosUserId,
+      response: null,
+    };
   }
   return {
     learnerId: null,
+    workosUserId: null,
     response: failure(
       resolved.code,
       resolved.code === "email_verification_required"
@@ -126,8 +145,19 @@ async function authenticate(deps: TutorHandlerDeps) {
   };
 }
 
-function buildService(deps: TutorHandlerDeps) {
+function shouldRefundErrorCode(errorCode: string | null): boolean {
+  return errorCode !== null && errorCode !== "aborted" && errorCode !== "tool_loop_limit_exceeded";
+}
+
+function buildService(
+  deps: TutorHandlerDeps,
+  quotaHooks?: {
+    readonly workosUserId: string;
+    readonly quotaConfig: QuotaConfig;
+  },
+) {
   const clock = deps.clock ?? new SystemClock();
+  const quotaConfig = quotaHooks?.quotaConfig ?? deps.quotaConfig ?? parseQuotaConfig(process.env);
   return createTutorSessionService({
     repo: createPostgresTutorRepository(deps.db, {
       enqueueExtraction: deps.enqueueExtraction,
@@ -141,6 +171,49 @@ function buildService(deps: TutorHandlerDeps) {
     searchPort: deps.searchPort,
     searchBreaker: deps.searchBreaker,
     maxCompletionTokens: deps.maxCompletionTokens,
+    admitParallelCall: quotaHooks
+      ? async (learnerId, now) => {
+          const adm = await admitParallelCall(deps.db, {
+            learnerId,
+            workosUserId: quotaHooks.workosUserId,
+            config: quotaConfig,
+            now,
+          });
+          if (adm.allowed) {
+            return { allowed: true as const };
+          }
+          return { allowed: false as const, reason: adm.reason, message: adm.message };
+        }
+      : undefined,
+    onParallelCallCompleted: quotaHooks
+      ? async () => {
+          await recordGlobalAiSpend(deps.db, {
+            provider: "parallel",
+            costMicroUsd: PARALLEL_ESTIMATED_CALL_COST_MICRO_USD,
+            config: quotaConfig,
+            now: clock.now(),
+          });
+        }
+      : undefined,
+    onUsageRecorded: quotaHooks
+      ? async (_usage, costMicroUsd) => {
+          await recordGlobalAiSpend(deps.db, {
+            provider: "lithosai",
+            costMicroUsd,
+            config: quotaConfig,
+            now: clock.now(),
+          });
+        }
+      : undefined,
+    onBillingQuotaExhausted: quotaHooks
+      ? async (err) => {
+          await latchBillingBreaker(deps.db, {
+            reason: err.message,
+            errorCode: err.errorCode,
+            now: clock.now(),
+          });
+        }
+      : undefined,
   });
 }
 
@@ -186,11 +259,21 @@ export async function handleTutorSessionGet(
     );
   }
 
+  const clock = deps.clock ?? new SystemClock();
+  const quotaConfig = deps.quotaConfig ?? parseQuotaConfig(process.env);
+  const aiStatus = await getPublicGlobalAiStatus(deps.db, quotaConfig, clock.now());
+
   if (await deps.hasActiveTestAttempt(auth.learnerId)) {
-    return json({ locked: true, reason: "active_test_attempt", session: null, messages: [] }, 200);
+    return json(
+      { locked: true, reason: "active_test_attempt", session: null, messages: [], aiStatus },
+      200,
+    );
   }
   if (deps.hasActiveMockExam && (await deps.hasActiveMockExam(auth.learnerId))) {
-    return json({ locked: true, reason: "active_mock_exam", session: null, messages: [] }, 200);
+    return json(
+      { locked: true, reason: "active_mock_exam", session: null, messages: [], aiStatus },
+      200,
+    );
   }
 
   if (scope.scopeType === "drill_debrief" && deps.resolveDrillDebriefContext) {
@@ -204,7 +287,7 @@ export async function handleTutorSessionGet(
     }
     if (drillCtx.status !== "submitted") {
       return json(
-        { locked: true, reason: "unanswered_drill_item", session: null, messages: [] },
+        { locked: true, reason: "unanswered_drill_item", session: null, messages: [], aiStatus },
         200,
       );
     }
@@ -213,13 +296,14 @@ export async function handleTutorSessionGet(
   const service = buildService(deps);
   const existing = await service.getActiveSession(auth.learnerId, scope);
   if (!existing) {
-    return json({ locked: false, session: null, messages: [] }, 200);
+    return json({ locked: false, session: null, messages: [], aiStatus }, 200);
   }
   return json(
     {
       locked: false,
       session: toPublicTutorSession(existing.session),
       messages: toPublicTutorMessages(existing.messages),
+      aiStatus,
     },
     200,
   );
@@ -395,6 +479,62 @@ export async function handleTutorMessagePost(
     validTargets = null;
   }
 
+  const clock = deps.clock ?? new SystemClock();
+  const quotaConfig = deps.quotaConfig ?? parseQuotaConfig(process.env);
+  const admission = await admitTutorTurn(deps.db, {
+    learnerId: auth.learnerId,
+    workosUserId: auth.workosUserId,
+    tutorSessionId: input.sessionId ?? null,
+    config: quotaConfig,
+    now: clock.now(),
+  });
+  if (!admission.allowed) {
+    return NextResponse.json(
+      {
+        error: admission.code,
+        message: admission.message,
+        retryAfterSeconds: admission.retryAfterSeconds,
+        resetAtIso: admission.resetAtIso,
+      },
+      {
+        status: admission.httpStatus,
+        headers: {
+          ...NO_STORE,
+          "Retry-After": String(admission.retryAfterSeconds),
+        },
+      },
+    );
+  }
+
+  const heartbeatInterval = setInterval(() => {
+    void heartbeatStreamLease(
+      deps.db,
+      auth.learnerId,
+      admission.streamId,
+      admission.leaseTtlSeconds,
+      clock.now(),
+    ).catch(() => undefined);
+  }, admission.heartbeatSeconds * 1_000);
+  heartbeatInterval.unref?.();
+
+  let cleanedUp = false;
+  const releaseResources = async (refundReason: string | null) => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    clearInterval(heartbeatInterval);
+    request.signal.removeEventListener("abort", onRequestAbort);
+    if (refundReason) {
+      await refundTutorTurn(
+        deps.db,
+        auth.learnerId,
+        admission.requestId,
+        refundReason,
+        clock.now(),
+      ).catch(() => undefined);
+    }
+    await releaseStreamLease(deps.db, auth.learnerId, admission.streamId).catch(() => undefined);
+  };
+
   const abortController = new AbortController();
   const onRequestAbort = () => abortController.abort();
   if (request.signal.aborted) {
@@ -403,7 +543,10 @@ export async function handleTutorMessagePost(
     request.signal.addEventListener("abort", onRequestAbort, { once: true });
   }
 
-  const service = buildService(deps);
+  const service = buildService(deps, {
+    workosUserId: auth.workosUserId,
+    quotaConfig,
+  });
   const iterator = service.streamTurn({
     learnerId: auth.learnerId,
     sessionId: input.sessionId,
@@ -426,12 +569,32 @@ export async function handleTutorMessagePost(
       initialEvents.push(first.value);
     }
   } catch (error) {
-    request.signal.removeEventListener("abort", onRequestAbort);
+    await releaseResources(error instanceof TutorServiceError ? error.code : "pre_stream_error");
     if (error instanceof TutorServiceError) {
       return failure(error.code, error.message, STATUS_BY_ERROR[error.code]);
     }
     throw error;
   }
 
-  return createTutorSseResponse(initialEvents, iterator, abortController);
+  return createTutorSseResponse(initialEvents, iterator, abortController, {
+    onEvent: async (event) => {
+      if (event.type === "session") {
+        await attachStreamLeaseSession(
+          deps.db,
+          auth.learnerId,
+          admission.streamId,
+          admission.requestId,
+          event.sessionId,
+        ).catch(() => undefined);
+      }
+    },
+    onFinalize: async (outcome) => {
+      const refundReason = shouldRefundErrorCode(outcome.errorCode)
+        ? outcome.errorCode
+        : outcome.threw && !outcome.completed
+          ? "stream_error"
+          : null;
+      await releaseResources(refundReason);
+    },
+  });
 }

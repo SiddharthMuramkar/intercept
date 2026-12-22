@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { SystemClock } from "@/core/ports/clock";
+import { parseQuotaConfig } from "@/core/quotas/config";
 import { getDb } from "@/db/client";
 import { handleTutorSessionGet } from "@/lib/api/tutor-handler";
 import { hasActiveTestAttempt } from "@/lib/assessment/test-service";
@@ -34,5 +35,6 @@ export async function GET(request: NextRequest) {
       resolveMockDebriefTutorContext(db, clock, learnerId, mockSessionId),
     resolveDrillDebriefContext: (learnerId, drillId, itemId) =>
       resolveDrillDebriefTutorContext(db, clock, learnerId, drillId, itemId),
+    quotaConfig: parseQuotaConfig(process.env),
   });
 }

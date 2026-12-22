@@ -1,0 +1,15 @@
+## Everyday Analogy: An Automated Factory Quality Inspector
+
+Putting Claude Code in CI is like adding an automated inspector at the end of an assembly line:
+
+- **`-p`, `--max-turns`, and `--max-budget-usd`** are the emergency shutoff timer and spend meter so the inspector never freezes waiting for a human or runs forever.
+- **`REVIEW.md` and `--append-system-prompt`** are the inspection checklist clipped *on top* of the standard manual without tearing out the factory basics.
+- **Fresh independent review + dedup** brings in a second inspector who did *not* build the part—and gives them the prior ticket sheet so they do not stick duplicate warning tags on the same bolt.
+- **Sync vs Batch** runs quick safety checks right before shipping, and saves overnight deep audits for the cheaper batch shift.
+
+## Quick Synthesis Checklist
+
+1. **Always pass `-p`, `dontAsk`, `--max-turns`, `--max-budget-usd`, and `jq .is_error`**; avoid `--bare` if hooks are needed.
+2. **Use `--append-system-prompt` and `REVIEW.md`** for explicit report-vs-skip PR rules.
+3. **Use a fresh reviewer session with per-file + cross-file passes** and prior findings for deduplication.
+4. **Reserve Message Batches for non-blocking overnight sweeps**, never blocking pre-merge gates.

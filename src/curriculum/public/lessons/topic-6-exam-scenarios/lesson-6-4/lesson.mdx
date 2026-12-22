@@ -1,0 +1,76 @@
+## Scenario 4 Deep Dive: Developer Productivity With Claude (Zero Official Samples)
+
+> **Why this Lesson is over-indexed:** Official Anthropic CCAR-F v1.2 preparation material publishes **zero** sample questions for Exam Scenario 4 (*Developer Productivity with Claude*). Because every exam sitting draws 4 of the 6 scenarios, you must expect Scenario 4 cold—combining **Domain 1** (1.6 adaptive decomposition, 1.7 session resume/fork), **Domain 2** (2.4 MCP integration, 2.5 built-in tools), **Domain 3** (3.1 config hierarchy, 3.2 forked skills, 3.4 plan mode), and **Domain 5** (5.4 large-codebase context management).
+
+### 1. Built-In Tool Selection & Beating `Grep` Bias
+
+Start every unfamiliar-repository workflow from the narrowest built-in tool that answers the question (<WidgetRef kind="node" id="node_builtins">Built-In Tools</WidgetRef>, <WidgetRef kind="lines" fileId="legacy-adapter.ts" startLine={1} endLine={4}>lines 1–4</WidgetRef>), and pair it with rich MCP tool descriptions so Claude does not bypass specialized servers for raw text search.
+
+| Task Goal | Best Tool | Anti-Pattern to Reject | Why Architects Prefer It |
+| :--- | :--- | :--- | :--- |
+| Locate files by path/extension (`packages/*/db/*.sql`) | `Glob` | Running `Grep` or `Read` across directories | Matches filesystem paths directly without ingesting file contents. |
+| Find every reference to a symbol inside file bodies | `Grep` | Calling `Read` on hundreds of files | Searches content incrementally, pulling only matching lines into context. |
+| Targeted change to one unique anchor | `Edit` | Rewriting an entire 1,200-line file unnecessarily | Minimal diff with low drift risk when the target snippet is unique. |
+| Change where `Edit` hits a repeated non-unique anchor | `Read` + `Write` | Retrying `Edit` repeatedly with tweaked whitespace | Eliminates anchor-collision loops while keeping exact surrounding lines. |
+| Query structured ticket/PR history in an external SaaS | Community MCP server w/ rich description | Leaving sparse description so Claude falls back to `Grep` | Rich descriptions state *when* and *why* the MCP tool beats local search. |
+| Browse service schemas, doc trees, or dependency catalogs | **MCP Resources** | Repetitive tool calls returning full folders every turn | Application-controlled read-only catalogs cut exploratory turn churn. |
+
+### 2. `.mcp.json` Scope Precedence, Env Expansion & Stateless Wire Traps
+
+Shared developer MCP servers belong in VCS-committed **`.mcp.json`** (<WidgetRef kind="node" id="node_scope">.mcp.json Scope</WidgetRef>, <WidgetRef kind="lines" fileId=".mcp.json" startLine={1} endLine={9}>lines 1–9</WidgetRef>), never hardcoded credentials in personal config.
+
+| Precedence Rank | Scope | File Location | Critical Trap |
+| :---: | :--- | :--- | :--- |
+| **1 (Highest)** | Managed | `managedMcpServers` | Overrides entire server entry—zero field-level merging with lower scopes. |
+| **2** | Local | `~/.claude.json` (per-project section) | Silently shadows team `.mcp.json` updates for one developer; no partial merge. |
+| **3** | Project | `./.mcp.json` (committed to VCS) | Must explicitly declare `"type": "http"` on URL entries or transport breaks. |
+| **4 (Lowest)** | User | `~/.claude.json` (user section) | Personal only; teammates cloning the repo never inherit it. |
+
+Two production traps appear repeatedly in Scenario 4:
+1. **Empty-string env trap:** Exporting `GITHUB_TOKEN=""` counts as *set*, so `${GITHUB_TOKEN:-fallback}` expands to `""` rather than `fallback`. Unset the variable cleanly instead.
+2. **Whole-entry replacement:** Adding only a `timeoutMs` field in local scope replaces the entire project server entry instead of merging fields—causing missing headers or wrong URLs.
+
+Also inspect <WidgetRef kind="node" id="node_primitives">Resources Catalog</WidgetRef> and <WidgetRef kind="node" id="node_wire">Wire & Errors</WidgetRef>: expose documentation hierarchies as MCP Resources, use community servers for standard SaaS before building custom ones, and keep zero-match searches as `isError: false`.
+
+### 3. Large-Codebase Exploration, Adaptive Decomposition & Crash Recovery
+
+Unfamiliar monolith exploration degrades rapidly when raw file dumps pile up inside one root session. Combine **four** mechanisms across D1, D3, and D5:
+
+| Mechanism | When to Reach for It | Exact Recovery / Isolation Guarantee |
+| :--- | :--- | :--- |
+| **Isolated discovery subagent / forked Skill** (`.claude/skills/<name>/SKILL.md`, `context: fork`, restricted `allowed-tools`) | Verbose dependency sweeps, call-graph tracing, multi-module audits | Keeps hundreds of raw search outputs out of the main session; returns only a compact cited summary. |
+| **Scratchpad file & phase manifest** (e.g., `NOTES.md`, `migration-manifest.json`) | Multi-hour refactors, legacy migrations, sessions approaching compaction | Survives `/compact` and hard crashes; lets fresh sessions resume exact verified phase status without re-reading the repo. |
+| **`--resume` with changed-file invalidation** vs **fresh session seeded with summary** | Returning after teammates edited files or after context degraded | Never blindly trust stale cached reads—list exact modified files explicitly, or seed a fresh session from the scratchpad manifest. |
+| **`fork_session`** | Exploring two competing architectural refactors in parallel from one baseline | Branches **conversation history only**—files on disk remain mutated until reverted via git or checkpointing. |
+| **Adaptive decomposition vs fixed sequential pipeline** | Open-ended legacy bugs whose dependencies are unknown upfront | Let findings drive the next targeted step (adaptive) instead of forcing rigid upfront subtasks. |
+
+### 4. Community vs. Custom MCP & Config Placement Trade-Offs
+
+- **Community vs. custom MCP server:** Adopt vetted community MCP servers for standard developer SaaS (GitHub, issue trackers, databases) instead of writing bespoke wrappers from scratch; invest custom MCP effort strictly in proprietary internal APIs and domain-specific Resource catalogs.
+- **Plan mode vs. direct execution:** Enter **plan mode** before wide, ambiguous codebase reorganizations across many files; use direct execution when a failing test or stack trace isolates a single file.
+- **Team slash commands/skills:** Commit shared onboarding and triage workflows in `.claude/skills/<name>/SKILL.md` (never `~/.claude/commands/` or fabricated `.claude/config.json`).
+
+### 5. Scenario 4 Failure-Mode Playbook
+
+| Symptom | Root Cause | Exact CCAR-F Fix |
+| :--- | :--- | :--- |
+| Team server works on one laptop, breaks for everyone else | Server defined in `~/.claude.json` or local scope shadows `.mcp.json` | Move server to VCS `.mcp.json`, drop shadowing local override, and expand `${VAR}` cleanly. |
+| HTTP MCP server fails to start with stdio error | URL entry omitted `"type": "http"` | Declare explicit `"type": "http"` on every HTTP server entry. |
+| `${VAR:-default}` resolves to blank authorization header | Environment exported `VAR=""` (set-but-empty) | Unset `VAR` or provide a valid non-empty secret outside VCS. |
+| Agent uses `Grep` over local files instead of Jira/GitHub MCP tool | Sparse MCP tool description fails to explain scope | Add crisp when-to-use / input / return descriptions plus MCP Resources catalog. |
+| `Edit` loops endlessly on legacy boilerplate | Target anchor appears multiple times in the file | Read full file context once and switch to `Write` fallback. |
+| Post-compaction session contradicts newly edited files | Stale tool reads reused after external edits or blind `fork_session` assumption | Pass exact modified file list on `--resume`, persist scratchpad manifest, or seed a fresh session; revert disk explicitly when branching. |
+
+### Companion Engines Composed in Scenario 4
+
+| Concern | Companion Engine | Topic Lesson |
+| :--- | :--- | :--- |
+| `.mcp.json` scoping, Resources, 2026-07-28 wire, built-ins | `mcp-protocol-inspector` | *This Lesson* |
+| Adaptive decomposition, `--resume` & `fork_session` DAG | `orchestration-graph-lab` | Lessons 1.6, 1.7 |
+| Tool description clarity & built-in selection | `tool-schema-workbench` | Lesson 2.5 |
+| Config cascade, forked skills & plan mode triage | `claude-config-cascade` | Lessons 3.1, 3.2, 3.4 |
+| Large-codebase context budget, `/compact` & scratchpads | `context-window-budgeter` | Lesson 5.4 |
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> at <WidgetRef kind="step" stepIndex={1}>Resolve .mcp.json Scope Precedence</WidgetRef> to expose all stacked Scenario 4 traps simultaneously: shadowing local override, hardcoded token, omitted `"type": "http"`, `GITHUB_TOKEN=""`, missing Resources catalog, masked empty query, legacy wire frame, and looping `Edit`. Repair every control or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>, then tackle the 4-item cross-domain Test.

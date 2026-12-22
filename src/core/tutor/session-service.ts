@@ -13,7 +13,24 @@
  */
 
 import type { Clock } from "@/core/ports/clock";
+import type { SearchPort } from "@/core/ports/search";
 import type { TutorModelPort, TutorToolCall, TutorUsage } from "@/core/ports/tutor-model";
+import type { CircuitBreaker } from "@/core/rag/circuit-breaker";
+import { deduplicateCitations } from "@/core/rag/citations";
+import { RAG_MAX_TAIL_CHARS } from "@/core/rag/constants";
+import {
+  buildSearchToolSchemas,
+  createTurnSearchExecutor,
+  isSearchToolName,
+} from "@/core/rag/search-tools";
+import {
+  CITATION_BADGE_BY_SOURCE_TYPE,
+  type RagHit,
+  type RagPromptChunk,
+  type RagRetrieverPort,
+  type RetrievalFallbackNotice,
+  type TutorCitation,
+} from "@/core/rag/types";
 import type { WidgetStateSnapshot, WidgetValidTargets } from "@/widgets/contract";
 import {
   computeLithosAiCostMicroUsd,
@@ -57,6 +74,9 @@ export interface TutorSessionServiceDeps {
   readonly clock: Clock;
   readonly hasActiveTestAttempt: (learnerId: string) => Promise<boolean>;
   readonly loadMemorySnapshot: (learnerId: string, now: Date) => Promise<string>;
+  readonly ragRetriever?: RagRetrieverPort;
+  readonly searchPort?: SearchPort | null;
+  readonly searchBreaker?: CircuitBreaker;
   readonly maxCompletionTokens?: number;
 }
 
@@ -157,6 +177,26 @@ function toUserFacingError(error: unknown): {
   };
 }
 
+function formatRagPromptChunks(hits: readonly RagHit[]): RagPromptChunk[] {
+  const out: RagPromptChunk[] = [];
+  let remainingChars = RAG_MAX_TAIL_CHARS;
+  for (const hit of hits) {
+    if (remainingChars <= 120) break;
+    const excerpt = hit.chunk.body.slice(0, Math.min(1_200, remainingChars)).trim();
+    if (!excerpt) continue;
+    remainingChars -= excerpt.length;
+    out.push({
+      sourceBadge: CITATION_BADGE_BY_SOURCE_TYPE[hit.chunk.sourceKind],
+      title: hit.chunk.title,
+      ...(hit.chunk.headingPath ? { headingPath: hit.chunk.headingPath } : {}),
+      url: hit.chunk.url,
+      verifiedAt: hit.chunk.verifiedAt,
+      excerpt,
+    });
+  }
+  return out;
+}
+
 export function createTutorSessionService(deps: TutorSessionServiceDeps) {
   const maxCompletionTokens = deps.maxCompletionTokens ?? LITHOSAI_DEFAULT_MAX_COMPLETION_TOKENS;
 
@@ -237,7 +277,42 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
       const now = deps.clock.now();
       const resolved = await resolveSession(input.learnerId, input.scope, input.sessionId, now);
       const session = resolved.session;
-      const tools = buildWidgetToolSchemas(session.scopeType);
+      const searchEnabled = session.scopeType === "lesson" && Boolean(deps.searchPort);
+      const tools = searchEnabled
+        ? [...buildWidgetToolSchemas(session.scopeType), ...buildSearchToolSchemas()]
+        : buildWidgetToolSchemas(session.scopeType);
+
+      const searchExecutor =
+        searchEnabled && deps.searchPort
+          ? createTurnSearchExecutor({
+              searchPort: deps.searchPort,
+              breaker: deps.searchBreaker,
+              clock: deps.clock,
+              sessionId: session.tutorSessionId,
+              signal: input.signal,
+            })
+          : null;
+
+      // Retrieve curated local Hybrid RAG passages automatically (never throws).
+      let localRagChunks: RagPromptChunk[] = [];
+      let localRagCitations: TutorCitation[] = [];
+      let ragFallbackNotice: RetrievalFallbackNotice | null = null;
+      if (deps.ragRetriever) {
+        try {
+          const ragResult = await deps.ragRetriever.retrieve(input.message, {
+            limit: 5,
+            signal: input.signal,
+          });
+          localRagChunks = formatRagPromptChunks(ragResult.hits);
+          localRagCitations = [...ragResult.citations];
+          ragFallbackNotice = ragResult.fallbackNotice;
+        } catch {
+          ragFallbackNotice = {
+            scope: "embeddings",
+            message: "Local documentation lookup is temporarily unavailable.",
+          };
+        }
+      }
 
       yield {
         type: "session",
@@ -255,6 +330,7 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
         input.learnerId,
         session.tutorSessionId,
       );
+      const initialHistoryLength = history.length;
       const workingHistory: TutorMessageRecord[] = [...history];
       let userMessagePersisted = false;
       let latestUserMessageText: string | undefined = input.message;
@@ -301,7 +377,9 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
               : null,
           escalatedFromSimplerView:
             latestUserMessageText !== undefined ? input.escalatedFromSimplerView : false,
-          modeHint: latestUserMessageText !== undefined ? input.modeHint : undefined,
+          modeHint: input.modeHint,
+          ragChunks: localRagChunks,
+          activeTurnHistoryIndex: userMessagePersisted ? initialHistoryLength : undefined,
         });
 
         let completedEvent: {
@@ -369,6 +447,12 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
 
         await persistUserMessageIfNeeded();
 
+        const mergedCitations = deduplicateCitations([
+          ...localRagCitations,
+          ...(searchExecutor ? searchExecutor.getLiveCitations() : []),
+        ]);
+        const isFinalAssistantMessage = !hasToolCalls;
+
         const assistantSaved = await deps.repo.appendMessage({
           learnerId: input.learnerId,
           tutorSessionId: session.tutorSessionId,
@@ -376,6 +460,7 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
           content: completedEvent.content,
           reasoningContent: completedEvent.reasoningContent,
           toolCalls: hasToolCalls ? completedEvent.toolCalls : null,
+          citations: isFinalAssistantMessage ? mergedCitations : [],
           finishReason: completedEvent.finishReason,
           promptTokens: completedEvent.usage?.promptTokens ?? null,
           cachedTokens: completedEvent.usage?.cachedTokens ?? null,
@@ -389,29 +474,37 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
         if (hasToolCalls) {
           yield { type: "status", phase: "running_tool" };
           for (const toolCall of completedEvent.toolCalls) {
-            const validation = parseAndValidateWidgetToolCall(
-              toolCall.function.name,
-              toolCall.function.arguments,
-              input.validTargets,
-              session.scopeType,
-            );
             let toolPayload: Record<string, unknown>;
-            if (validation.ok) {
-              const label = describeWidgetCommand(validation.command);
-              yield {
-                type: "widget_command",
-                callId: toolCall.id,
-                command: validation.command,
-                label,
-              };
-              toolPayload = { ok: true, applied: true, label, command: validation.command };
+            if (isSearchToolName(toolCall.function.name) && searchExecutor) {
+              const searchOutcome = await searchExecutor.execute(
+                toolCall.function.name,
+                toolCall.function.arguments,
+              );
+              toolPayload = { ...searchOutcome };
             } else {
-              toolPayload = {
-                ok: false,
-                applied: false,
-                errorCode: validation.errorCode,
-                message: validation.message,
-              };
+              const validation = parseAndValidateWidgetToolCall(
+                toolCall.function.name,
+                toolCall.function.arguments,
+                input.validTargets,
+                session.scopeType,
+              );
+              if (validation.ok) {
+                const label = describeWidgetCommand(validation.command);
+                yield {
+                  type: "widget_command",
+                  callId: toolCall.id,
+                  command: validation.command,
+                  label,
+                };
+                toolPayload = { ok: true, applied: true, label, command: validation.command };
+              } else {
+                toolPayload = {
+                  ok: false,
+                  applied: false,
+                  errorCode: validation.errorCode,
+                  message: validation.message,
+                };
+              }
             }
             const toolSaved = await deps.repo.appendMessage({
               learnerId: input.learnerId,
@@ -424,6 +517,17 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
             workingHistory.push(toolSaved);
           }
           continue;
+        }
+
+        // Emit grounded citations & calm fallback notice before completing the turn.
+        const activeFallbackNotice =
+          searchExecutor?.getFallbackNotice() ?? ragFallbackNotice ?? null;
+        if (mergedCitations.length > 0 || activeFallbackNotice !== null) {
+          yield {
+            type: "citations",
+            citations: mergedCitations,
+            fallbackNotice: activeFallbackNotice,
+          };
         }
 
         // Final assistant turn completed (stop or partial length truncation).

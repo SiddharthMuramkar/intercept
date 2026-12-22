@@ -11,5 +11,5 @@ export const topic: TopicPublic = {
   weightPercent: 20,
   lessonIds: ["lesson-3-1", "lesson-3-2", "lesson-3-3", "lesson-3-4", "lesson-3-5", "lesson-3-6"],
   blueprintVersion: "1.2",
-  status: "draft",
+  status: "verified",
 };

@@ -1,0 +1,23 @@
+## Descriptions Are the Primary Routing Signal
+
+When Claude chooses among multiple tools, it reads **tool descriptions and parameter schemas first**. Sparse labels like *"Analyzes content"* turn routing into guesswork—and adding an external keyword classifier before repairing ambiguous descriptions hides the real design flaw.
+
+### 1. Write Boundary-Rich Descriptions
+
+Open the live CodeMirror editor (<WidgetRef kind="lines" fileId="tools.json" startLine={1} endLine={10}>tools.json</WidgetRef>) and inspect the <WidgetRef kind="node" id="node_descriptions">Descriptions</WidgetRef> stage. Strong descriptions state:
+
+- **Purpose:** What the tool extracts, transforms, or mutates.
+- **Expected input & output shape:** Concrete formats (`source_url`, `document_id`), edge cases, and empty-result behavior.
+- **Negative boundary:** *"Do not use for stored PDFs; use `extract_pdf_clauses` instead."*
+
+### 2. Rename Overlapping Tools and Split Catch-Alls
+
+Near-identical names (`analyze_content` vs `analyze_document`) cause frequent misrouting. Rename tools to match intent (`extract_web_results`) and split overly generic catch-alls into crisp single-purpose tools (`extract_data_points`, `summarize_content`, `verify_claim_against_source`). Prefer explicit parameter names (`document_id`, not `data`) and concise return fields (<WidgetRef kind="node" id="node_schemas">JSON Schema</WidgetRef>).
+
+### 3. Audit System Prompts for Keyword Conflicts
+
+Even well-written descriptions get overridden when a system prompt says *"whenever you see 'document', always call `analyze_content`"* (<WidgetRef kind="node" id="node_prompt">System Prompt</WidgetRef>). Audit system prompts alongside tool schemas so instructions reinforce rather than hijack routing.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect the live Zod and ACI diagnostics from <WidgetRef kind="step" stepIndex={0}>Step 1</WidgetRef> through <WidgetRef kind="step" stepIndex={3}>Step 4</WidgetRef>, and repair the JSON or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>.

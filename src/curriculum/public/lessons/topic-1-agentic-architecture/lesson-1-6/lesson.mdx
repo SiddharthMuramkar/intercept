@@ -1,0 +1,26 @@
+## Choosing the Right Task Decomposition Strategy
+
+Complex software tasks fail in predictable ways when decomposition does not match the dependency shape of the work.
+
+### 1. Fixed Sequential Prompt Chaining (Predictable Pipelines)
+
+When subtasks follow a known, repeatable sequence—parse diff → check local invariants → check cross-file contracts → draft summary—use **prompt chaining**. Each stage sees a clean, focused input (<WidgetRef kind="lines" fileId="review-pipeline.ts" startLine={1} endLine={7}>review-pipeline.ts</WidgetRef>), eliminating attention dilution and making failures easy to isolate.
+
+### 2. Adaptive Decomposition (Open-Ended Investigations)
+
+Legacy codebase debugging, undocumented incident triage, and exploratory migrations cannot be scripted up front. Let the agent adaptively decompose as discoveries emerge—re-scoping its next step after inspecting each `tool_result` rather than following a fixed checklist.
+
+### 3. Splitting Large Multi-File Code Reviews
+
+Dumping a 30-file PR into a single prompt causes **attention dilution**, contradictory recommendations, and missed boundary bugs. Split large reviews into:
+
+1. **Per-file local passes** (<WidgetRef kind="node" id="node_file_pass_a">Billing Pass</WidgetRef>, <WidgetRef kind="node" id="node_file_pass_b">Auth Pass</WidgetRef>) focused strictly on one file's logic and edge cases.
+2. **One cross-file integration pass** (<WidgetRef kind="node" id="node_cross_file_pass">Cross-File Integration Pass</WidgetRef>) inspecting exported interfaces, callers, and dataflow across all local reports.
+
+### 4. Never Parallelize Tightly Coupled Edits
+
+If three files share evolving TypeScript types or schema migrations, parallel editing subagents conflict immediately. Keep tightly coupled changes inside one sequential chain or owner.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> to trigger attention dilution on <WidgetRef kind="step" stepIndex={1}>Step 2</WidgetRef>, then switch to per-file plus cross-file passes with non-overlapping partitions (<WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

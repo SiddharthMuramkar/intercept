@@ -1,0 +1,18 @@
+## Everyday Analogy: Specialist Tool Belts
+
+An electrician wouldn't haul a plumber's pipe wrench and a roofer's nail gun onto every ladder—extra heavy tools slow down selection and tempt mistakes.
+
+- **Role-scoped tool belt:** 4–5 tools tailored to the job (`load_document`, not unrestricted `fetch_url`).
+- **One pocket fast-path tool:** Give the writer a quick fact-checker (`verify_fact`), not the entire research department.
+- **`tool_choice` modes (for the exam):**
+  - **`auto`:** Model picks if/when to use a tool.
+  - **`any`:** Must call at least one tool (no plain-text reply).
+  - **Forced named tool:** Must call one specific tool first.
+- **Live API watch-out:** Newer Claude 5.5 models and manual extended thinking return **HTTP 400** on forced `any`/`tool`, so keep live apps on `auto` + strict schemas.
+
+## Quick Checklist
+
+1. Scope each subagent to ~4–5 role tools.
+2. Swap generic tools for constrained domain tools.
+3. Add narrow fast-path tools only for high-frequency needs.
+4. Check the Runtime Note before using forced `tool_choice` in production.

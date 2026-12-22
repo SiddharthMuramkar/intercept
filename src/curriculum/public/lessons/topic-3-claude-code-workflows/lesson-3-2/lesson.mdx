@@ -1,0 +1,25 @@
+## Custom Slash Commands, Skills & Subagent Frontmatter
+
+Custom workflows belong on demand in `.claude/skills/<name>/SKILL.md` (<WidgetRef kind="node" id="node_project">Project (.claude/skills/)</WidgetRef>) rather than inflating always-loaded `CLAUDE.md` tokens.
+
+### 1. Skills vs. Legacy Commands vs. Subagents
+
+- **Skills (`.claude/skills/<name>/SKILL.md`):** Recommended format. Supports sibling helper files (`reference.md`, `scripts/`), progressive disclosure, and frontmatter controls (<WidgetRef kind="lines" fileId="SKILL.md" startLine={1} endLine={9}>SKILL.md</WidgetRef>).
+- **Legacy Commands (`.claude/commands/<name>.md`):** Still supported, but merged into skills. When both share a name, **the skill wins**.
+- **Personal Scope (<WidgetRef kind="node" id="node_user">Personal (~/.claude/)</WidgetRef>):** `~/.claude/skills/` and `~/.claude/commands/` stay local to one engineer—never use them for team-wide workflows.
+- **Enterprise Scope (<WidgetRef kind="node" id="node_managed">Enterprise Skills</WidgetRef>):** Overrides both personal and project skills on collision.
+
+### 2. High-Signal `SKILL.md` Frontmatter Controls
+
+- **`context: fork`:** Runs in an isolated subagent with zero conversation history so verbose search/diff output does not clutter the main thread.
+- **`disable-model-invocation: true`:** Makes the skill **user-only**, drops its description from baseline context, and stops auto-triggering for side-effecting steps like releases.
+- **`user-invocable: false`:** Hides the skill from `/` menus so only Claude invokes it as background guidance.
+- **`allowed-tools` & `argument-hint`:** Temporarily pre-approve scoped tools for that turn and document `$ARGUMENTS` inputs.
+
+### 3. External Upload Compatibility
+
+Claude Code silently ignores unknown frontmatter keys, **except** external packaging (`package_skill.py`, `claude.ai`, Skills API) rejects anything outside the 6 Agent Skills spec fields: `name`, `description`, `license`, `compatibility`, `metadata`, and `allowed-tools`.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, test collision winners in the panel, and fix scope, fork isolation, auto-invocation, and spec compatibility (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

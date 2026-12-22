@@ -2,10 +2,11 @@
 
 import { ChevronDown, ChevronUp, MessageCircleQuestion } from "lucide-react";
 import { useLessonStore } from "@/features/lesson/context";
+import { TutorChat } from "@/features/tutor/components/tutor-chat";
 
 /**
- * Tutor drawer shell. The conversational Tutor ships later; this ticket owns the dock,
- * the ⌘\ toggle, and the escalation slot that receives the simplified Widget snapshot.
+ * Tutor drawer docked below the Lesson prose: houses the ⌘\ toggle, the Tap-2 escalation
+ * slot carrying the simplified Widget snapshot, and the streaming Tutor conversation.
  */
 export function TutorDock({
   forceOpen = false,
@@ -15,9 +16,12 @@ export function TutorDock({
   /** Locked while a Test attempt is in progress. */
   locked?: boolean;
 }) {
+  const lessonId = useLessonStore((s) => s.lessonId);
   const tutorOpen = useLessonStore((s) => s.tutorOpen);
   const toggle = useLessonStore((s) => s.toggleTutor);
   const escalation = useLessonStore((s) => s.escalation);
+  const snapshotForTutor = useLessonStore((s) => s.snapshotForTutor);
+  const applyTutorCommand = useLessonStore((s) => s.applyTutorCommand);
   const open = forceOpen || locked || tutorOpen;
   return (
     <aside
@@ -110,6 +114,15 @@ export function TutorDock({
             </p>
           )}
         </section>
+        {!locked ? (
+          <TutorChat
+            scope={{ scopeType: "lesson", lessonId }}
+            active={open}
+            escalation={escalation}
+            getWidgetSnapshot={snapshotForTutor}
+            onWidgetCommand={applyTutorCommand}
+          />
+        ) : null}
       </div>
     </aside>
   );

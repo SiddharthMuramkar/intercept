@@ -1,0 +1,23 @@
+## Integrating Claude Code Into CI/CD Pipelines (CCAR-F v1.2)
+
+Unattended CI jobs (<WidgetRef kind="lines" fileId="claude-review.yml" startLine={1} endLine={9}>claude-review.yml</WidgetRef>) fail silently—or hang indefinitely—without the right headless flags and safety caps.
+
+### 1. Headless Execution & Structured Output
+
+- **Always pass `-p` / `--print`** (<WidgetRef kind="node" id="node_cli">Headless -p / --bare</WidgetRef>): Without it, CI waits forever for interactive input. Never invent fake flags like `--batch` or `CLAUDE_HEADLESS=true`.
+- **Know the `--bare` trade-off:** `--bare` skips auto-discovery *and* hooks passed via `--settings`/`--plugin-dir`, and ignores OAuth login. Disable `--bare` whenever settings hooks must run.
+- **Pair `--output-format json` with `--json-schema`** (<WidgetRef kind="node" id="node_output">JSON Schema & is_error</WidgetRef>): Read `.structured_output` only after checking `.is_error` in `jq` (API errors can keep `subtype: "success"`).
+
+### 2. CCAR-F v1.2 Additions: Caps, System Flags & `REVIEW.md`
+
+- **`--max-turns` & `--max-budget-usd`** (<WidgetRef kind="node" id="node_guardrails">Caps & Permissions</WidgetRef>): Print mode has no default turn limit. Bound both loop length and estimated spend, paired with `--permission-mode dontAsk` and narrow `--allowedTools`.
+- **`--append-system-prompt` vs. `--system-prompt`** (<WidgetRef kind="node" id="node_prompt">System Flags & REVIEW.md</WidgetRef>): `--append-system-prompt` preserves built-in defaults and git status; `--system-prompt` *replaces* them completely.
+- **`REVIEW.md`** (<WidgetRef kind="lines" fileId="REVIEW.md" startLine={1} endLine={4}>REVIEW.md</WidgetRef>): Dedicated repository instructions strictly for automated code review, keeping PR review checklists separate from general `CLAUDE.md` coding standards.
+
+### 3. Independent Review & Deduplication
+
+Run review in a fresh, independent session (<WidgetRef kind="node" id="node_dedup">Independent Dedup</WidgetRef>) and inject prior PR findings (or existing test files) so repeat pushes report only new issues without duplicate comments. Avoid overriding `github_token` with `GITHUB_TOKEN` (<WidgetRef kind="node" id="node_trigger">PR Event & Token</WidgetRef>).
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, switch between the **claude -p CLI** and **GitHub Action @v1** previews, and repair every flag (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

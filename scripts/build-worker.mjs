@@ -21,22 +21,19 @@ try {
         "server-only": serverOnlyShim,
       },
     },
+    ssr: {
+      noExternal: true,
+      external: ["pg", "pg-boss"],
+    },
     build: {
       target: "node26",
       outDir,
       emptyOutDir: false,
       ssr: path.join(root, "src", "worker", "index.ts"),
       rollupOptions: {
-        external: [
-          /^node:/,
-          "pg",
-          "pg-boss",
-          "pino",
-          "openai",
-          "drizzle-orm",
-          /^drizzle-orm\//,
-          "zod",
-        ],
+        // Only pg and pg-boss stay external (both are traced into .next/standalone/node_modules via
+        // next.config.ts `serverExternalPackages`); all other deps bundle into dist/worker.js.
+        external: [/^node:/, "pg", "pg-boss"],
         output: {
           entryFileNames: "worker.js",
           format: "es",

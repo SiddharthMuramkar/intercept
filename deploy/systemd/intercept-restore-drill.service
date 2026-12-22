@@ -1,0 +1,16 @@
+[Unit]
+Description=Intercept Disposable-Container PostgreSQL 18 Restore Verification Drill
+Documentation=file:///opt/intercept/deploy/OPS-RUNBOOK.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/intercept
+Environment=BACKUP_DIR=/var/backups/intercept
+ExecStart=/opt/intercept/scripts/ops/restore-drill.sh --backup-dir /var/backups/intercept
+Nice=15
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal

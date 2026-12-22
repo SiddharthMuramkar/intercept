@@ -1,0 +1,49 @@
+# =============================================================================
+# Intercept — Production Caddyfile (caddy:2.11-alpine)
+# Spec #17 / ADR-0005 / ADR-0010
+#
+# Key invariants:
+#   1. Runtime-injected domain via {$APP_DOMAIN} (zero hardcoded hostnames).
+#   2. Automatic Let's Encrypt HTTPS, HTTP/2 & HTTP/3 termination.
+#   3. Sanitized X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host:
+#      Caddy ignores spoofed client X-Forwarded-For headers by default when
+#      `trusted_proxies` is NOT configured. Only uncomment `trusted_proxies`
+#      if an explicit reverse proxy or CDN is placed in front of Caddy.
+#   4. SSE disconnect cancellation:
+#      INTENTIONALLY OMIT `flush_interval -1`. Caddy 2.11 already flushes
+#      `text/event-stream` responses immediately without `flush_interval -1`.
+#      Setting `flush_interval -1` disables upstream request cancellation on
+#      client disconnect, which would keep draining LithosAI Kimi K3.1 Pro
+#      tokens after a Learner closes their browser tab.
+# =============================================================================
+{
+	# Uncomment ONLY if a trusted proxy/CDN (e.g. Cloudflare) sits ahead of Caddy:
+	# servers {
+	# 	trusted_proxies static <upstream-cidr-list>
+	# }
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	reverse_proxy app:3000 {
+		health_uri /api/health
+		health_interval 10s
+		health_timeout 3s
+		lb_try_duration 15s
+		lb_try_interval 250ms
+
+		# Caddy sets X-Forwarded-For, X-Forwarded-Proto, and X-Forwarded-Host
+		# from the real TCP peer (stripping spoofed client values by default).
+		# Do NOT add `flush_interval -1` here!
+	}
+}

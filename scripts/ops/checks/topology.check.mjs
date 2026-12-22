@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -54,8 +55,23 @@ test("Dockerfile enforces pinned Node 26.15.1-trixie-slim, pnpm 12, standalone +
   );
   assert.match(
     activeDockerfile,
+    /RUN\s+pnpm build\s+&&\s+pnpm build:worker\b/,
+    "Dockerfile must run pnpm build && pnpm build:worker unconditionally",
+  );
+  assert.doesNotMatch(
+    activeDockerfile,
+    /pkg\.scripts\[['"]build:worker['"]\]/,
+    "Dockerfile must not conditionally guard build:worker",
+  );
+  assert.match(
+    activeDockerfile,
     /dist\/worker/,
     "Dockerfile must include shared worker entrypoint artifact",
+  );
+  assert.match(
+    activeDockerfile,
+    /COPY --from=builder.*\/app\/drizzle\s+\.\/drizzle/,
+    "Dockerfile must copy Drizzle migrations into the runner image",
   );
   assert.match(
     activeDockerfile,
@@ -151,6 +167,65 @@ test("production docker-compose.yml validates and enforces internal-only postgre
   assert.deepEqual(Object.keys(services.worker.networks ?? {}).sort(), ["edge", "internal"]);
   assert.equal(services.app.depends_on?.postgres?.condition, "service_healthy");
   assert.equal(services.worker.depends_on?.postgres?.condition, "service_healthy");
+  assert.equal(
+    services.app.depends_on?.tei,
+    undefined,
+    "app must NOT hard-block on tei so core study stays 200 during TEI outages",
+  );
+  assert.equal(services.worker.depends_on?.tei, undefined, "worker must NOT hard-block on tei");
+
+  // Worker healthcheck must verify real heartbeat file (never placeholder `kill -0 1`)
+  const workerHcTest = services.worker.healthcheck?.test;
+  assert.ok(
+    Array.isArray(workerHcTest) && workerHcTest.length >= 3,
+    "worker healthcheck must be defined",
+  );
+  const workerHcJoined = workerHcTest.join(" ");
+  assert.doesNotMatch(
+    workerHcJoined,
+    /kill\s+-0\s+1/,
+    "worker healthcheck must not use placeholder kill -0 1",
+  );
+  assert.equal(workerHcTest[0], "CMD");
+  assert.equal(workerHcTest[1], "node");
+  assert.equal(workerHcTest[2], "-e");
+  assert.match(
+    workerHcTest[3] ?? "",
+    /WORKER_HEARTBEAT_FILE|\/tmp\/intercept-worker-heartbeat/,
+    "worker healthcheck must inspect the worker heartbeat file",
+  );
+  assert.ok(
+    services.worker.environment?.WORKER_HEARTBEAT_FILE,
+    "worker must configure WORKER_HEARTBEAT_FILE",
+  );
+
+  // Execute the actual healthcheck probe script against fresh, stale, corrupt, and missing files
+  const hcScript = workerHcTest[3];
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "intercept-hc-check-"));
+  try {
+    const hbPath = path.join(tmpDir, "hb");
+    const runProbe = (targetPath) =>
+      spawnSync(process.execPath, ["-e", hcScript], {
+        env: { ...process.env, WORKER_HEARTBEAT_FILE: targetPath },
+        stdio: "ignore",
+      }).status;
+
+    assert.notEqual(runProbe(hbPath), 0, "missing heartbeat file must fail healthcheck");
+
+    fs.writeFileSync(hbPath, `${Date.now()}\n`, "utf8");
+    assert.equal(runProbe(hbPath), 0, "fresh epoch ms heartbeat file must pass healthcheck");
+
+    fs.writeFileSync(hbPath, `${Date.now() - 180_000}\n`, "utf8");
+    assert.notEqual(runProbe(hbPath), 0, "stale (>120s) heartbeat file must fail healthcheck");
+
+    fs.writeFileSync(hbPath, "not-a-timestamp\n", "utf8");
+    assert.notEqual(runProbe(hbPath), 0, "corrupt heartbeat file must fail healthcheck");
+
+    fs.writeFileSync(hbPath, "", "utf8");
+    assert.notEqual(runProbe(hbPath), 0, "empty heartbeat file must fail healthcheck");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 
   const workerCmd = Array.isArray(services.worker.command)
     ? services.worker.command.join(" ")
@@ -220,22 +295,39 @@ test(".env.example documents runtime-only env contract with zero baked NEXT_PUBL
     "POSTGRES_PASSWORD",
     "POSTGRES_APP_USER",
     "POSTGRES_APP_PASSWORD",
+    "INTERCEPT_APP_DB_PASSWORD",
     "DATABASE_URL",
     "DATABASE_MIGRATION_URL",
     "TEI_URL",
+    "TEI_MODEL_ID",
+    "RAG_CACHED_DOCS_DIR",
+    "RAG_EXAM_GUIDE_DIR",
     "WORKOS_API_KEY",
     "WORKOS_CLIENT_ID",
     "WORKOS_REDIRECT_URI",
     "WORKOS_COOKIE_PASSWORD",
     "WORKOS_COOKIE_MAX_AGE",
     "WORKOS_COOKIE_SAMESITE",
+    "WORKOS_COOKIE_DOMAIN",
     "LITHOSAI_BASE_URL",
     "LITHOSAI_API_KEY",
+    "LITHOSAI_MODEL",
     "PARALLEL_API_KEY",
+    "PARALLEL_BASE_URL",
     "GLOBAL_DAILY_AI_BUDGET_USD",
+    "LEARNER_TUTOR_BURST_LIMIT_5M",
+    "LEARNER_TUTOR_DAILY_LIMIT",
+    "LEARNER_PARALLEL_DAILY_LIMIT",
+    "LEARNER_EXTRACTION_DAILY_LIMIT",
+    "LEARNER_STREAM_HEARTBEAT_SECONDS",
+    "LEARNER_STREAM_LEASE_TTL_SECONDS",
+    "UNAUTH_IP_RATE_LIMIT_PER_MINUTE",
+    "UNAUTH_IP_LRU_MAX_ENTRIES",
     "ADMIN_WORKOS_USER_IDS",
     "OPS_HEALTH_TOKEN",
     "OPS_ALERT_WEBHOOK_URL",
+    "LOG_LEVEL",
+    "WORKER_HEARTBEAT_FILE",
     "ALLOW_E2E_AUTH_SEED",
   ];
 
@@ -252,6 +344,71 @@ test(".env.example documents runtime-only env contract with zero baked NEXT_PUBL
   assert.match(envExample, /^WORKOS_COOKIE_SAMESITE=lax$/m);
   assert.match(envExample, /^LITHOSAI_BASE_URL=https:\/\/api\.lithosai\.cloud\/v1$/m);
   assert.match(envExample, /^GLOBAL_DAILY_AI_BUDGET_USD=25$/m);
+  assert.match(envExample, /^WORKER_HEARTBEAT_FILE=\/tmp\/intercept-worker-heartbeat$/m);
   assert.match(envExample, /^ALLOW_E2E_AUTH_SEED=false$/m);
   assert.doesNotMatch(envExample, /sk_live_[A-Za-z0-9]{12,}/, "Must never commit real live keys");
+});
+
+test("docker-compose.yml passes config --quiet and stays in env-var parity with .env.example", () => {
+  execFileSync(
+    "docker",
+    [
+      "compose",
+      "--env-file",
+      path.join(ROOT, ".env.example"),
+      "-f",
+      path.join(ROOT, "docker-compose.yml"),
+      "config",
+      "--quiet",
+    ],
+    { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
+  );
+
+  const cfg = getComposeJson(["docker-compose.yml"]);
+  const appEnvKeys = new Set(Object.keys(cfg.services.app.environment ?? {}));
+  const workerEnvKeys = new Set(Object.keys(cfg.services.worker.environment ?? {}));
+  const pgEnvKeys = new Set(Object.keys(cfg.services.postgres.environment ?? {}));
+  const caddyEnvKeys = new Set(Object.keys(cfg.services.caddy.environment ?? {}));
+
+  // Keys intentionally excluded from long-running app/worker containers (migrator-only or compose-only)
+  const hostOrMigratorOnly = new Set([
+    "DATABASE_MIGRATION_URL",
+    "INTERCEPT_APP_DB_PASSWORD",
+    "POSTGRES_DB",
+    "POSTGRES_USER",
+    "POSTGRES_PASSWORD",
+    "POSTGRES_APP_USER",
+    "POSTGRES_APP_PASSWORD",
+    "APP_DOMAIN",
+    "WORKER_HEARTBEAT_FILE",
+  ]);
+
+  const envExampleKeys = readRepoFile(".env.example")
+    .split("\n")
+    .map((line) => line.match(/^([A-Z][A-Z0-9_]*)=/)?.[1])
+    .filter(Boolean);
+
+  for (const key of envExampleKeys) {
+    if (!hostOrMigratorOnly.has(key)) {
+      assert.ok(appEnvKeys.has(key), `app.environment is missing .env.example key ${key}`);
+      assert.ok(workerEnvKeys.has(key), `worker.environment is missing .env.example key ${key}`);
+    }
+  }
+  assert.ok(workerEnvKeys.has("WORKER_HEARTBEAT_FILE"));
+  assert.ok(caddyEnvKeys.has("APP_DOMAIN"));
+  assert.ok(pgEnvKeys.has("POSTGRES_DB"));
+  assert.ok(pgEnvKeys.has("POSTGRES_USER"));
+  assert.ok(pgEnvKeys.has("POSTGRES_PASSWORD"));
+  assert.ok(pgEnvKeys.has("POSTGRES_APP_USER"));
+  assert.ok(pgEnvKeys.has("POSTGRES_APP_PASSWORD"));
+  assert.equal(
+    appEnvKeys.has("DATABASE_MIGRATION_URL"),
+    false,
+    "app must never receive migrator URL",
+  );
+  assert.equal(
+    workerEnvKeys.has("DATABASE_MIGRATION_URL"),
+    false,
+    "worker must never receive migrator URL",
+  );
 });

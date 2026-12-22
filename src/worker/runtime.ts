@@ -1,3 +1,5 @@
+import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { and, eq, sql } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import {
@@ -35,6 +37,8 @@ export interface MemoryWorkerLogger {
   error(msg: string, fields?: Record<string, unknown>): void;
 }
 
+export const DEFAULT_WORKER_HEARTBEAT_FILE = "/tmp/intercept-worker-heartbeat";
+
 export interface StartMemoryWorkerOptions {
   readonly databaseUrl: string;
   readonly db: AppDb;
@@ -50,7 +54,21 @@ export interface StartMemoryWorkerOptions {
   readonly registerSchedules?: boolean;
   readonly quotaConfig?: QuotaConfig;
   readonly heartbeatIntervalMs?: number;
+  readonly heartbeatFilePath?: string | null;
   readonly runAlertSweep?: () => Promise<unknown>;
+}
+
+async function writeHeartbeatFileAtomic(filePath: string, timestamp: Date): Promise<void> {
+  const dir = path.dirname(filePath);
+  await mkdir(dir, { recursive: true });
+  const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  try {
+    await writeFile(tmpPath, `${timestamp.getTime()}\n`, "utf8");
+    await rename(tmpPath, filePath);
+  } catch (error) {
+    await unlink(tmpPath).catch(() => undefined);
+    throw error;
+  }
 }
 
 export interface MemoryWorkerHandle {
@@ -115,15 +133,28 @@ export async function startMemoryWorker(
   });
 
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
+  const heartbeatFilePath = options.heartbeatFilePath ?? null;
+  let stopped = false;
   const writeHeartbeat = async () => {
+    const now = clock.now();
     try {
-      await upsertServiceHeartbeat(options.db, "worker", clock.now(), {
+      await upsertServiceHeartbeat(options.db, "worker", now, {
         instanceName: "intercept-memory-worker",
       });
     } catch (error) {
       logger.warn("Failed to update worker heartbeat", {
         err: error instanceof Error ? error.message : String(error),
       });
+      return;
+    }
+    if (heartbeatFilePath && !stopped) {
+      try {
+        await writeHeartbeatFileAtomic(heartbeatFilePath, now);
+      } catch (error) {
+        logger.warn("Failed to write worker heartbeat file", {
+          err: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
   };
   await writeHeartbeat();
@@ -363,8 +394,12 @@ export async function startMemoryWorker(
     runReasoningPruneSweep,
     runTelemetryRollup,
     stop: async () => {
+      stopped = true;
       clearInterval(heartbeatTimer);
       await boss.stop({ graceful: true, timeout: 25_000 });
+      if (heartbeatFilePath) {
+        await unlink(heartbeatFilePath).catch(() => undefined);
+      }
     },
   };
 }

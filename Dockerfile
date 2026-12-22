@@ -32,11 +32,8 @@ ENV NODE_ENV=production
 # Ensure optional static/worker directories exist so runner COPY stages stay deterministic
 RUN mkdir -p /app/public /app/dist/worker /app/drizzle
 
-# Build Next.js standalone server + shared pg-boss worker bundle (when present)
-RUN pnpm build \
-    && if node -e "const fs=require('node:fs'); const pkg=JSON.parse(fs.readFileSync('package.json','utf8')); process.exit(pkg.scripts && pkg.scripts['build:worker'] ? 0 : 1)"; then \
-         pnpm build:worker; \
-       fi
+# Build Next.js standalone server + shared pg-boss worker and ops CLI bundles
+RUN pnpm build && pnpm build:worker
 
 # -----------------------------------------------------------------------------
 # Minimal non-root production runner shared by `app` and `worker` services
@@ -57,7 +54,8 @@ COPY --from=builder --chown=intercept:intercept /app/public ./public
 COPY --from=builder --chown=intercept:intercept /app/.next/standalone ./
 COPY --from=builder --chown=intercept:intercept /app/.next/static ./.next/static
 
-# Copy compiled worker entrypoint (`node dist/worker.js`) + Drizzle migrations
+# Copy compiled worker & ops CLI bundles (`dist/worker.js`, `dist/migrate.js`,
+# `dist/curriculum-sync.js`, `dist/rag-ingest.js`) + Drizzle migrations
 COPY --from=builder --chown=intercept:intercept /app/dist ./dist
 COPY --from=builder --chown=intercept:intercept /app/drizzle ./drizzle
 

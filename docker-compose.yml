@@ -122,6 +122,7 @@ services:
     init: true
     environment:
       <<: *app-runtime-env
+      WORKER_HEARTBEAT_FILE: ${WORKER_HEARTBEAT_FILE:-/tmp/intercept-worker-heartbeat}
     networks:
       - edge
       - internal
@@ -129,11 +130,17 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "kill -0 1"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const fs=require('node:fs');const p=process.env.WORKER_HEARTBEAT_FILE||'/tmp/intercept-worker-heartbeat';const raw=fs.readFileSync(p,'utf8').trim();const ts=/^\\d+$/.test(raw)?Number(raw):Date.parse(raw);const ageMs=Date.now()-ts;process.exit(Number.isFinite(ts)&&ts>0&&ageMs>=-5000&&ageMs<120000?0:1)",
+        ]
       interval: 30s
-      timeout: 3s
+      timeout: 5s
       retries: 3
-      start_period: 15s
+      start_period: 30s
     # Exceeds boss.stop({ graceful: true, timeout: 25000 })
     stop_grace_period: 30s
     deploy:

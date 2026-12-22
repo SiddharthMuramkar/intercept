@@ -1,0 +1,230 @@
+import type { WidgetConfig } from "@/curriculum/schema";
+import { runtimeNotes } from "./runtime-notes";
+
+export const widgetConfig: WidgetConfig = {
+  widgetId: "widget-lesson-3-2-skills",
+  engineId: "claude-config-cascade",
+  title: "Claude Config Cascade — Skills, Commands & Subagents",
+  simplerViewSummary:
+    "Inspect how custom slash commands merged into skills, test name collision precedence (Enterprise > Personal > Project; skill beats command), isolate verbose skills with context: fork, and keep uploads within the 6 spec keys.",
+  presets: [
+    {
+      id: "reset",
+      label: "Reset",
+      description: "Project skill committed in VCS with fork isolation and strict spec fields.",
+    },
+    {
+      id: "broken",
+      label: "Load Broken State",
+      description:
+        "Stores a shared deploy workflow in ~/.claude/commands/, runs inline in main chat, allows auto-invocation, and ships non-spec upload keys.",
+    },
+    {
+      id: "reference_fix",
+      label: "Load Reference Fix",
+      description:
+        "Moves workflow to .claude/skills/<name>/SKILL.md with context: fork, disable-model-invocation: true, and spec-safe frontmatter.",
+    },
+  ],
+  goalSpec: {
+    id: "goal-lesson-3-2-skills",
+    title: "Harden a Shared Release-Audit Skill",
+    prompt:
+      "A team saved a verbose release-audit command under ~/.claude/commands/, let it pollute main conversation history inline, left auto-invocation enabled for a side-effecting action, and broke Skills API packaging with extra keys. Fix all four invariants.",
+    successCriteriaSummary:
+      "Shared skill lives in .claude/skills/, runs in context: fork, sets disable-model-invocation: true, and respects the 6-key external spec.",
+    checks: [
+      {
+        code: "SKILL_TEAM_SCOPE",
+        description: "Commit shared workflow in .claude/skills/<name>/SKILL.md",
+        field: "skillLocation",
+        expected: "project_skill",
+      },
+      {
+        code: "SKILL_CONTEXT_FORK",
+        description: "Isolate verbose execution with context: fork",
+        field: "skillContextMode",
+        expected: "fork",
+      },
+      {
+        code: "SKILL_SIDE_EFFECT_GUARD",
+        description: "Set disable-model-invocation: true for user-only workflows",
+        field: "skillDisableModelInvocation",
+        expected: true,
+      },
+      {
+        code: "SKILL_SPEC_SAFE",
+        description: "Restrict external upload frontmatter to the 6 spec fields",
+        field: "skillUploadStrictSpec",
+        expected: true,
+      },
+    ],
+  },
+  crossLinkTargets: {
+    nodeIds: ["node_managed", "node_user", "node_project"],
+    fileIds: ["SKILL.md"],
+    stepCount: 4,
+  },
+  engineConfig: {
+    widgetId: "widget-lesson-3-2-skills",
+    scenarioMode: "commands-and-skills",
+    scenarioLabel: "Release-Audit Skill vs Legacy Command",
+    initialStepIndex: 0,
+    activeSettingFields: [
+      "skillLocation",
+      "commandCollisionSource",
+      "skillContextMode",
+      "skillUserInvocable",
+      "skillDisableModelInvocation",
+      "skillUploadStrictSpec",
+    ],
+    activeInvariantFields: [
+      "skillLocation",
+      "skillContextMode",
+      "skillDisableModelInvocation",
+      "skillUploadStrictSpec",
+    ],
+    nodes: [
+      {
+        id: "node_managed",
+        label: "Enterprise Skills",
+        tier: "managed",
+        summary: "Highest collision priority across the organization.",
+      },
+      {
+        id: "node_user",
+        label: "Personal (~/.claude/)",
+        tier: "user",
+        summary: "Beats project skills on collision; never shared via git.",
+      },
+      {
+        id: "node_project",
+        label: "Project (.claude/skills/)",
+        tier: "project",
+        summary: "Team-shared via VCS; beats legacy .claude/commands/<name>.md.",
+      },
+    ],
+    files: [
+      {
+        fileId: "SKILL.md",
+        filename: ".claude/skills/release-audit/SKILL.md",
+        language: "markdown",
+        lines: [
+          "---",
+          "name: release-audit",
+          "description: Audit changelog and migration scripts before release",
+          "argument-hint: [tag-name]",
+          "context: fork",
+          "disable-model-invocation: true",
+          "allowed-tools: Read, Grep, Glob",
+          "---",
+          "Inspect release artifacts for $ARGUMENTS and return a concise summary.",
+        ],
+      },
+    ],
+    steps: [
+      {
+        stepIndex: 0,
+        nodeId: "node_managed",
+        title: "Resolve Name Collisions",
+        summary: "Enterprise beats Personal, Personal beats Project, and skills beat commands.",
+      },
+      {
+        stepIndex: 1,
+        nodeId: "node_user",
+        title: "Separate Personal vs Team Scope",
+        summary: "Commit team workflows in .claude/skills/; reserve ~/.claude/ for personal use.",
+      },
+      {
+        stepIndex: 2,
+        nodeId: "node_project",
+        title: "Isolate Verbose Runs with context: fork",
+        summary: "Fork runs in a fresh subagent context with no prior conversation history.",
+      },
+      {
+        stepIndex: 3,
+        nodeId: "node_project",
+        title: "Check External Spec Compatibility",
+        summary: "Keep packaged API uploads limited to the 6 official Agent Skills spec keys.",
+      },
+    ],
+    candidateFiles: [],
+    rules: [],
+    skills: [
+      {
+        name: "release-audit",
+        kind: "skill",
+        scope: "project",
+        frontmatterNote: "context: fork, allowed-tools, supporting scripts/ directory.",
+      },
+      {
+        name: "release-audit",
+        kind: "legacy_command",
+        scope: "project",
+        frontmatterNote: "Single-file .claude/commands/; loses name collision to skill.",
+      },
+      {
+        name: "sql-validator",
+        kind: "subagent",
+        scope: "project",
+        frontmatterNote: "Lives in .claude/agents/ with camelCase frontmatter fields.",
+      },
+    ],
+    sampleToolCall: "Skill(release-audit)",
+    runtimeNotes: runtimeNotes.map((note) => ({
+      id: note.id,
+      title: note.title,
+      examTruth: note.examTruth,
+      runtimeBehavior: note.runtimeBehavior,
+      verifiedAt: note.verifiedAt,
+      sourceUrl: note.sourceUrl,
+      scope: note.scope,
+    })),
+    defaultSettings: {
+      sharedRuleLocation: "project_vcs",
+      prohibitionLayer: "settings_permission",
+      mustRunLayer: "hook",
+      importExpectation: "eager_startup",
+      settingsFileTarget: "claude_settings_json",
+      workspaceTrusted: true,
+      broadDenyPresent: true,
+      narrowAllowPresent: true,
+      skillLocation: "project_skill",
+      commandCollisionSource: "skill",
+      skillContextMode: "fork",
+      skillUserInvocable: true,
+      skillDisableModelInvocation: true,
+      skillUploadStrictSpec: true,
+      ruleFrontmatterValid: true,
+      rulePlacement: "path_scoped_rules",
+      ruleTriggerTool: "Read",
+      afterCompactAwareness: true,
+      taskComplexity: "multi_file_ambiguous",
+      executionMode: "plan",
+      exploreSubagentAttached: true,
+      hasClearReproTrace: false,
+      blastRadius: "high",
+    },
+    presets: {
+      reset: { stepIndex: 0 },
+      broken: {
+        stepIndex: 1,
+        skillLocation: "personal_command",
+        commandCollisionSource: "legacy_command",
+        skillContextMode: "inline",
+        skillUserInvocable: true,
+        skillDisableModelInvocation: false,
+        skillUploadStrictSpec: false,
+      },
+      reference_fix: {
+        stepIndex: 3,
+        skillLocation: "project_skill",
+        commandCollisionSource: "skill",
+        skillContextMode: "fork",
+        skillUserInvocable: true,
+        skillDisableModelInvocation: true,
+        skillUploadStrictSpec: true,
+      },
+    },
+  },
+};

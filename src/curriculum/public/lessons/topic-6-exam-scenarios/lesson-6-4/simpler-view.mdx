@@ -1,0 +1,15 @@
+## Everyday Analogy: Onboarding to a Massive Workshop
+
+Developer productivity with Claude works like giving a new engineer access to a sprawling factory floor:
+
+- **`.mcp.json` is the shared tool-crib sign-out sheet** committed to git so everyone connects to the same machines without copying passwords into code.
+- **MCP Resources are the printed blueprint racks** on the wall—read them directly instead of asking a runner to fetch one drawer at a time.
+- **`Glob` vs `Grep` vs `Read+Write`** means checking the file cabinet labels (`Glob`), searching inside folders (`Grep`), and retyping a messy page cleanly (`Read+Write`) instead of erasing the same repeated sentence five times (`Edit`).
+- **Scratchpad manifests and forked skills** are field notebooks: send a scout down a messy hallway with a clipboard so they bring back only the summary instead of dragging junk into the main conference room.
+
+## Quick Synthesis Checklist
+
+1. **Commit team MCP servers in `.mcp.json`** with `"type": "http"` and clean `${VAR}` expansion (watch `VAR=""` and whole-entry overrides).
+2. **Expose doc/schema trees via MCP Resources** and favor community servers with crisp descriptions for standard SaaS.
+3. **Isolate verbose codebase exploration** inside `context: fork` skills/subagents plus scratchpad manifests; remember **`fork_session` never reverts disk edits**.
+4. **Pick the tightest built-in tool** (`Glob` for paths, `Grep` for contents, `Read+Write` when `Edit` anchors collide).

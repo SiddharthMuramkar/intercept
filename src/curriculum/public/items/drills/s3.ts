@@ -1,0 +1,294 @@
+import type { AssessmentItemPublic } from "@/curriculum/schema";
+
+/**
+ * Client-safe Scenario Drill Assessment Items — Exam Scenario 3:
+ * Multi-Agent Research System.
+ * Pool: "drill" | Blueprint: CCAR-F v1.2 | Strictly zero key or rationale fields.
+ */
+export const publicItems: readonly AssessmentItemPublic[] = [
+  {
+    itemId: "item-drill-s3-01",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "An equity-research firm runs a multi-agent system with three specialized workers—web search, PDF filing analysis, and citation checking—that currently invoke one another directly peer-to-peer.",
+    artifactExhibit: {
+      title: "Observed Multi-Agent Call Topology",
+      kind: "architecture_table",
+      content: `| Failure Symptom | Observed Execution Trace |
+| --- | --- |
+| Duplicate searches | Web search and PDF workers both trigger citation checks independently |
+| Lost provenance | Citation excerpts drop when passed sideways between worker sessions |
+| Hidden retry loops | Workers bounce conflicting numbers back and forth without a stop owner |`,
+    },
+    stem: "Which orchestration redesign restores clean observability, error ownership, and provenance across the research pipeline?",
+    options: {
+      A: "Add a shared scratch buffer that peers overwrite concurrently while keeping sideways worker-to-worker call edges active.",
+      B: "Collapse all three workers into one monolithic prompt holding every web, PDF, and verify tool.",
+      C: "Use a hub-and-spoke coordinator owning routing, aggregation, observability, errors, and subagent calls.",
+      D: "Warn peer workers in prompt prose never to invoke one another more than twice per ticker.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-02",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "A regulatory-affairs research platform runs a fixed 5-subagent pipeline (news search, patent scan, agency docket parser, statistical verifier, and executive brief writer) for every incoming question.",
+    stem: "Roughly 60% of analyst requests simply ask for the published effective date of a named standard, yet they wait through all five subagents and incur unnecessary cost and latency. What architectural adjustment resolves this?",
+    options: {
+      A: "Dispatch subagents dynamically by query complexity instead of running all five on simple lookups.",
+      B: "Run all five subagents on every query and instruct the brief writer to discard unused sections silently afterward.",
+      C: "Remove the coordinator and make analysts pick internal subagent prompts manually each time.",
+      D: "Double parallelism for all five workers on date lookups so unused subagents finish sooner.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-03",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "An industrial-strategy team asks its multi-agent system to assess semiconductor supply-chain resilience. All three workers return coherent, well-cited briefs, yet the final report covers only wafer fabrication while omitting advanced packaging, lithography tooling, and export controls.",
+    artifactExhibit: {
+      title: "Coordinator Delegation Log",
+      kind: "log",
+      filename: "coordinator-trace.log",
+      content: `[turn 1] delegated subtask_1 = "Leading-edge wafer fab capacity"
+[turn 1] delegated subtask_2 = "Foundry fab expansion timelines"
+[turn 1] delegated subtask_3 = "Regional wafer fab subsidies"`,
+    },
+    stem: "What is the root cause of the missing topics and the right corrective action?",
+    options: {
+      A: "Synthesis ignored packaging and export findings; tighten completeness formatting rules only there.",
+      B: "Filing analysis filtered non-foundry sources prematurely; lower its relevance cutoff score from 0.8 down to 0.2.",
+      C: "Web search lacked broad phrasing; append 'search related sectors thoroughly' to its prompt.",
+      D: "Coordinator subtasks covered fabs only; partition breadth cleanly and run iterative gap refinement.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-04",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "An engineering team configures a Claude Agent SDK coordinator with AgentDefinition entries for filings_analyst and patent_reviewer, intending to delegate parallel sub-investigations.",
+    artifactExhibit: {
+      title: "Coordinator Options Configuration",
+      kind: "code",
+      language: "typescript",
+      filename: "research-coordinator.ts",
+      content: `const options = {
+  allowedTools: ["Read", "Grep", "mcp__archive__search"],
+  agents: {
+    filings_analyst: { description: "Analyze quarterly filings", prompt: "...", tools: ["Read"] },
+    patent_reviewer: { description: "Inspect patent claims", prompt: "...", tools: ["mcp__archive__search"] },
+  },
+};`,
+    },
+    stem: "At runtime, the coordinator attempts to answer every filing and patent request itself and never spawns either subagent. Under CCAR-F v1.2, what is missing?",
+    options: {
+      A: "Each subagent must list 'Coordinator' in its tools array to pull tasks from the parent queue.",
+      B: "Add spawn_agents: true on root options to enable Agent SDK delegation across workers.",
+      C: "Add 'Task' to the coordinator's allowedTools array so it can spawn registered AgentDefinition subagents.",
+      D: "Move AgentDefinition objects into coordinator prompt prose as raw JSON strings instead of populating options.agents.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-05",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "After a literature-search subagent returns 14 candidate clinical findings with journal URLs and publication dates, the coordinator invokes a claim-verification subagent using the prompt: 'Double-check every claim discovered in the previous step for accuracy.'",
+    stem: "The verification subagent replies that it has no claims to check and starts issuing unrelated generic web searches. Why did this happen and how should the coordinator fix it?",
+    options: {
+      A: "Add 'Task' to the verifier's allowedTools so it reads its sibling's private context directly.",
+      B: "Subagents have isolated context; pass complete claims, excerpts, URLs, and dates explicitly in the prompt.",
+      C: "Invoke both workers sequentially inside one turn so cached sibling turns share automatically without copying text.",
+      D: "Raise the verifier's max-turn cap so it reconstructs what the literature worker found earlier.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-06",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "A global-trade research coordinator must gather independent regulatory briefs covering four regions—North America, Europe, Japan, and Brazil—before synthesizing a comparative matrix.",
+    stem: "Logs reveal the coordinator spawns North America on turn 1, waits for completion, spawns Europe on turn 2, waits, spawns Japan on turn 3, and Brazil on turn 4, causing ~4x wall-clock latency. Which change speeds up execution cleanly?",
+    options: {
+      A: "Merge all four regions into one mega-subagent reading every regional corpus inside a single shared context window.",
+      B: "Order each regional subagent to finish in half the tool calls regardless of citation depth.",
+      C: "Run four separate coordinator processes via cron and concatenate final outputs with bash.",
+      D: "Emit all four independent Task calls in one coordinator turn to run them in parallel with isolated contexts.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-07",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "A patent-intelligence agent has two MCP tools whose descriptions read: search_ipc_code ('Search IPC patents') and fetch_filing_section ('Fetch filing info').",
+    stem: "The agent frequently passes full English sentences into search_ipc_code instead of valid IPC classification prefixes (such as 'H01L21/00') and calls fetch_filing_section when it actually needs a table of contents. What is the best first fix?",
+    options: {
+      A: "Enrich descriptions with parameter formats, concrete examples, edge cases, and clear tool boundaries.",
+      B: "Deploy a dedicated query-classification microservice rewriting patent arguments before sending them to MCP.",
+      C: "Disable search_ipc_code and run raw regexes over downloaded patent XML archives instead.",
+      D: "Raise the iteration limit so failed calls have extra turns to guess IPC prefix formatting.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-08",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "A biomedical research subagent connects to an academic-archive MCP server that experiences occasional transient HTTP 503 outages alongside permanent HTTP 403 paywall denials for unsubscribed journals.",
+    stem: "Currently, the subagent retries 403 denials five times while aborting the entire research job immediately on the first 503 response. Which error-handling strategy aligns with CCAR-F v1.2?",
+    options: {
+      A: "Retry both 503 and 403 ten times locally, returning an empty success array if retries fail.",
+      B: "Escalate every transient 503 to a top-level handler cancelling all healthy sibling workers.",
+      C: "Retry only isRetryable 503s locally; skip 403 retries and propagate unresolved errors with partial results.",
+      D: "Drop structured error flags so the model infers retryability from raw response text length.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-09",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "A compliance-research subagent needs to read vetted regulatory PDFs stored in an approved document repository. Because it was granted an unconstrained fetch_url tool, traces show it scraping arbitrary external blogs and attempting internal admin URLs.",
+    stem: "Which tool-scoping refinement eliminates unauthorized fetching without crippling legitimate regulatory lookups?",
+    options: {
+      A: "Keep fetch_url attached and remind the subagent politely to visit approved domains only.",
+      B: "Grant 18 extra search and shell tools so the subagent picks safer alternatives more often.",
+      C: "Remove all document loaders and paste every regulatory archive manually into the prompt.",
+      D: "Replace fetch_url with load_approved_document validating approved IDs or allowlisted URLs inside tool code.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-10",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "A literature-triage step in a research workflow must always call extract_citation_metadata first on each incoming whitepaper before enrichment tools or prose summarization execute.",
+    stem: "Using tool_choice: 'auto', the agent replies with free-form prose and skips metadata extraction on 14% of papers. Under CCAR-F v1.2, how should turn 1 be configured?",
+    options: {
+      A: "Force extract_citation_metadata on turn 1 with tool_choice type 'tool', then switch to 'auto'.",
+      B: "Keep tool_choice: 'auto' and add exclamation marks stressing metadata extraction is mandatory.",
+      C: "Keep forced tool_choice on extract_citation_metadata permanently on every loop turn including final synthesis.",
+      D: "Parse metadata fields from prose with fallback regexes whenever Claude skips calling the tool.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-11",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "A financial-filings subagent currently forwards 60 KB raw SEC HTML/JSON API responses verbatim back to the coordinator after every search, rapidly saturating the coordinator's context window.",
+    stem: "How should subagent tool outputs and handoffs be shaped so synthesis remains accurate across 10+ filings?",
+    options: {
+      A: "Wrap every 60 KB response in one code fence so the coordinator reads raw HTML verbatim.",
+      B: "Trim payloads to essential fields and return concise structured summaries with excerpts, URLs, and dates.",
+      C: "Drop all URLs and excerpts, passing only one-sentence opinion summaries back to coordination.",
+      D: "Drop parallelism caps while raising max output tokens solely to absorb bloated raw inputs.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-12",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "During synthesis, a coordinator concatenates 12 unheadered research memos chronologically into one massive user message. Evaluations show facts in memos 1–2 and 11–12 appear consistently, while critical contradictions buried inside memos 5–8 are repeatedly missed.",
+    stem: "Which context-ordering technique directly mitigates this lost-in-the-middle failure mode?",
+    options: {
+      A: "Shuffle the 12 unheadered memos randomly each retry so contradictions appear by chance.",
+      B: "Merge all 12 memos into one plain-text paragraph without headings or bullets.",
+      C: "Truncate memos 1–4 and 9–12 automatically regardless of content relevance so only middle memos remain in context.",
+      D: "Place a structured key-findings summary first with explicit headers, trimming filler with a sliding window.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-13",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "During a multi-region medical-device safety review, the North American and Asian regulatory subagents succeed with complete citations, while the European registry subagent exhausts retries because the portal is down for scheduled maintenance.",
+    stem: "How should the final synthesis report handle the unavailable European source?",
+    options: {
+      A: "Abort all three regions and withhold North American and Asian findings until Europe returns.",
+      B: "Omit any mention of Europe silently so the brief reads as if all regions were analyzed.",
+      C: "Synthesize completed regions normally with explicit coverage-gap annotations marking Europe unavailable.",
+      D: "Extrapolate European approval trends from Asian records and label them as European data.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-14",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "A market-intelligence pipeline asks three research subagents to gather citations before a synthesis subagent produces an executive report. Legal auditors discover several paragraphs cite the wrong document or carry orphaned footnotes after coordinator compression.",
+    stem: "What data contract prevents attribution loss across subagent summarization and final synthesis?",
+    options: {
+      A: "Preserve structured claim-source mappings (claim, excerpt, URL or doc name, date) end-to-end through synthesis.",
+      B: "Strip URLs mid-pipeline and run a guessing pass matching finished sentences back to filenames.",
+      C: "Tell the synthesis prompt verbally to 'be accurate with footnotes' without mapping structs.",
+      D: "Remove inline attributions from prose and append one flat alphabetical list of visited URLs.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+  {
+    itemId: "item-drill-s3-15",
+    pool: "drill",
+    scenarioId: "S3",
+    scenarioBrief:
+      "Two credible industry bodies publish conflicting EV battery-recycling figures: a 2024 retrospective audit reporting 62% recovery under mass-weight rules and a 2026 forecast estimating 78% recovery under lithium-equivalent rules.",
+    stem: "The synthesis subagent currently averages them to '70% recycled' inside narrative prose. Which synthesis behavior is correct?",
+    options: {
+      A: "Pick the newest document's statistic automatically and drop the older figure silently.",
+      B: "Preserve both figures with dates and methodology, separate established vs. contested metrics, and use tables.",
+      C: "Average both percentages mathematically to 70% with one footnote noting combined studies.",
+      D: "Omit recycling percentages entirely whenever two credible sources report different values.",
+    },
+    status: "verified",
+    contentVersion: 1,
+    blueprintVersion: "1.2",
+  },
+];

@@ -1,0 +1,31 @@
+## Scenario 3 Architecture: Multi-Agent Research Under Real Failures
+
+Exam Scenario 3 (*Multi-Agent Research System*) synthesizes **Domain 1** (hub-and-spoke routing, `Task` spawning, parallel fan-out, isolated subagent context), **Domain 2** (least-privilege tool scoping and structured MCP error taxonomy), and **Domain 5** (compact upstream handoffs, graceful degradation, coverage-gap annotation, and temporal provenance).
+
+### 1. Coordinator Ownership, Isolation & Breadth Partitioning
+
+A <WidgetRef kind="node" id="node_coordinator">Research Coordinator</WidgetRef> must declare `"Task"` inside `allowedTools` (<WidgetRef kind="lines" fileId="research-coordinator.ts" startLine={2} endLine={2}>line 2</WidgetRef>)—otherwise subagent spawning silently fails. Subagents do **not** inherit coordinator conversation history automatically: pass explicit structured claims, URLs, and dates on every handoff (<WidgetRef kind="node" id="node_sub_writer">Cited Report Synthesizer</WidgetRef>).
+
+- **Dynamic complexity dispatch:** Reserve full multi-subagent fan-out for broad, multi-source questions.
+- **Non-overlapping breadth partitioning:** Split <WidgetRef kind="node" id="node_sub_web">Web Search Subagent</WidgetRef> and <WidgetRef kind="node" id="node_sub_filings">Regulatory Filings Subagent</WidgetRef> into disjoint scopes and emit independent `Task` calls **in the same assistant turn** for parallel execution.
+- **Goal-oriented delegation:** Give specialists quality criteria and scope boundaries rather than rigid step-by-step scripts.
+
+### 2. Error Propagation & Temporal Provenance
+
+When one branch times out, **never mask the failure as an empty success** and **never abort the entire synthesis**. Return structured failure metadata (`errorCategory`, `isRetryable`, attempted query, partial findings) to <WidgetRef kind="node" id="node_sub_verify">Conflict & Gap Verifier</WidgetRef> so the coordinator can retry transient faults locally and annotate permanent gaps explicitly in the final brief.
+
+When two credible sources disagree, preserve **both** statistics alongside exact URLs, excerpts, and **publication/collection dates**—separating well-established facts from contested findings instead of picking one arbitrarily or blending them into an invented average.
+
+### Companion Engines Composed in Scenario 3
+
+| Concern | Companion Engine | Topic Lesson |
+| :--- | :--- | :--- |
+| Hub-and-spoke fan-out, `Task`, explicit context & gap loop | `orchestration-graph-lab` | *This Lesson* |
+| Least-privilege specialist tool distribution | `tool-schema-workbench` | Lessons 2.1, 2.3 |
+| Structured MCP error envelopes vs empty results | `mcp-protocol-inspector` | Lesson 2.2 |
+| Compact structured returns & lost-in-the-middle ordering | `context-window-budgeter` | Lesson 5.1 |
+| Coverage-gap propagation & contested-source provenance | `reliability-escalation-router` | Lessons 5.3, 5.6 |
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> at <WidgetRef kind="step" stepIndex={1}>Fan Out Independent Subagents</WidgetRef> to inspect missing `Task`, sequential turns, assumed inherited memory, overlapping prompts, monolithic synthesis, and blind stale resumption. Repair the graph or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>, then complete the 4-item Test.

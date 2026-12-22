@@ -1,0 +1,32 @@
+## Explicit Escalation Criteria Beat Fuzzy Proxies
+
+Reliable agents **fail closed** when uncertain or outside authority—they escalate to a human with structured context instead of guessing. That requires **explicit policy triggers** paired with few-shot examples in the system prompt, never sentiment thresholds or raw self-reported confidence scores.
+
+### 1. Three Valid Escalation Triggers
+
+Configure your <WidgetRef kind="node" id="node_routing_gate">Routing Policy Gate</WidgetRef> to escalate on three concrete conditions:
+
+1. **Explicit request for a human:** Honor immediately (<WidgetRef kind="lines" fileId="escalation-policy.ts" startLine={1} endLine={1}>line 1</WidgetRef>) without running investigative steps or asking the customer to "try one quick check first."
+2. **Policy gaps or exceptions:** When company policy is silent or ambiguous on the exact ask—such as a polite request to match a competitor fee when policy covers only your own terminal—escalate even when the interaction feels simple and calm (<WidgetRef kind="lines" fileId="escalation-policy.ts" startLine={3} endLine={3}>line 3</WidgetRef>).
+3. **Inability to make meaningful progress:** When repeated tool calls yield conflicting or stalled states, hand off with a structured summary rather than looping indefinitely (<WidgetRef kind="lines" fileId="escalation-policy.ts" startLine={4} endLine={4}>line 4</WidgetRef>).
+
+Every escalation should carry a **structured handoff packet** (<WidgetRef kind="node" id="node_human_handoff">Human Handoff Packet</WidgetRef>) capturing verified identifiers, actions attempted, and the exact trigger reason so human specialists never ask the customer to repeat themselves.
+
+### 2. Frustration vs. Explicit Demand
+
+An angry customer raising a straightforward, policy-covered issue (like a clear duplicate charge) does **not** automatically require escalation. **Acknowledge their frustration** directly and offer the concrete resolution (<WidgetRef kind="lines" fileId="escalation-policy.ts" startLine={5} endLine={5}>line 5</WidgetRef>). Escalate immediately if they reiterate a preference for a human.
+
+### 3. Why Sentiment & Raw Confidence Fail
+
+- **Sentiment analysis** confuses *emotional tone* with *task complexity*—it over-escalates angry solvable tickets while silently auto-resolving polite policy-gap exceptions.
+- **Raw self-reported confidence scores** are uncalibrated—Claude can emit `0.88` confidence while inventing a waiver policy that does not exist.
+
+### 4. Disambiguate Multiple Entity Matches
+
+When a lookup returns multiple matching records (<WidgetRef kind="node" id="node_disambiguation">Identifier Disambiguation</WidgetRef>, <WidgetRef kind="lines" fileId="escalation-policy.ts" startLine={2} endLine={2}>line 2</WidgetRef>), **ask for an additional identifier** (account number, email, invoice ID, or registration code). Never pick the "most recent" or "first" match via heuristics—doing so risks exposing another customer's private data.
+
+See the dated <WidgetRef kind="node" id="node_runtime_notes">Runtime Notes</WidgetRef> below for live `refusal` `stop_reason` routing context.
+
+### Break/Fix Challenge
+
+Switch to <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect how sentiment routing mishandles <WidgetRef kind="step" stepIndex={1}>Case 2</WidgetRef> and <WidgetRef kind="step" stepIndex={2}>Case 3</WidgetRef>, then restore explicit fail-closed escalation (or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

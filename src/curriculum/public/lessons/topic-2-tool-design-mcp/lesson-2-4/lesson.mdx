@@ -1,0 +1,23 @@
+## Integrating MCP Servers Safely Across Teams
+
+Tools from every configured MCP server are **discovered at connection time** and presented simultaneously to Claude. Clean scoping, credential expansion, and primitive selection keep integrations secure and fast.
+
+### 1. Project `.mcp.json` vs User `~/.claude.json`
+
+Use project-scoped `.mcp.json` (<WidgetRef kind="lines" fileId=".mcp.json" startLine={1} endLine={9}>.mcp.json</WidgetRef>) committed to version control for **shared team servers**, expanding credentials via `${GITHUB_TOKEN}` so secrets never enter Git (<WidgetRef kind="node" id="node_scope">Scope Stack</WidgetRef>). Keep personal or experimental servers in user-scoped `~/.claude.json`.
+
+### 2. Tools vs Resources vs Prompts
+
+Explore the three MCP primitives (<WidgetRef kind="node" id="node_primitives">Primitives</WidgetRef>):
+
+- **Tools:** Model-controlled actions (`jira_issues_search`).
+- **Resources:** Read-only content catalogs (issue summaries, doc trees, DB schemas) that give agents visibility **without exploratory tool calls**.
+- **Prompts:** User-controlled reusable workflow templates.
+
+### 3. Community Servers & Rich Tool Descriptions
+
+Prefer maintained **community MCP servers** for standard SaaS (e.g., Jira) and reserve custom servers for team-specific workflows (<WidgetRef kind="node" id="node_discovery">Discovery</WidgetRef>). Write detailed MCP tool descriptions explaining capabilities and return fields so Claude does not default to familiar built-ins like `Grep`.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, toggle between `2025-11-25` and stateless `2026-07-28` wire frames (<WidgetRef kind="step" stepIndex={2}>Step 3</WidgetRef>), and repair the config to match <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>.

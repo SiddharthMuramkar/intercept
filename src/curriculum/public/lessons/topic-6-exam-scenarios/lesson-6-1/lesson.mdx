@@ -1,0 +1,28 @@
+## Scenario 1 Architecture: High-Ambiguity Support Resolution
+
+Exam Scenario 1 (*Customer Support Resolution Agent*) combines **Domain 1** (loop control, prerequisite gates, hooks), **Domain 2** (clear tool boundaries, structured MCP errors, scoped tool distribution), and **Domain 5** (pinned case facts, sliding windows, explicit escalation triggers). Production teams usually fail here not because Claude misunderstands policy prose, but because **probabilistic instructions are placed where deterministic invariants belong**.
+
+### 1. Deterministic Boundaries Beat Prompt Reminders
+
+Never rely on system-prompt reminders to guarantee caller verification or refund ceilings. Wire a programmatic gate before `process_refund` (<WidgetRef kind="node" id="node_pre_tool_use">PreToolUse Gate</WidgetRef>, <WidgetRef kind="lines" fileId="support-agent-hooks.ts" startLine={2} endLine={6}>lines 2–6</WidgetRef>) backed by static deny rules (<WidgetRef kind="node" id="node_deny_rules">Static Deny Backstop</WidgetRef>). When a hook must rewrite arguments, emit the **full** `tool_input` object—partial patches silently erase fields like `currency`.
+
+### 2. Multi-Layer Failure Containment Across D1, D2, and D5
+
+- **Loop & Termination (`agent-loop-stepper`, Lesson 1.1):** Drive termination strictly from `stop_reason` (`tool_use` vs `end_turn`), appending all parallel `tool_result` blocks in a single user turn rather than parsing prose for "done."
+- **Tool Boundaries & Errors (`tool-schema-workbench`, Lessons 2.1 & 2.3; `mcp-protocol-inspector`, Lesson 2.2):** Distinguish similar actions (`get_customer` vs `lookup_order` vs `process_refund`) with crisp input/when-to-use descriptions, scope the agent strictly to support tools, and return structured MCP errors with `errorCategory` and `isRetryable` (<WidgetRef kind="node" id="node_tool_exec">MCP Billing Backend</WidgetRef>). Never flag a valid zero-match lookup as `isError: true`.
+- **Context & Escalation (`context-window-budgeter`, Lesson 5.1; `reliability-escalation-router`, Lesson 5.2):** Normalize heterogeneous billing payloads in <WidgetRef kind="node" id="node_post_tool_use">PostToolUse Normalizer</WidgetRef> and project only decision-relevant fields. Pin exact IDs, amounts, dates, and customer expectations outside progressive summaries. Escalate explicitly on policy gaps, customer requests for humans, or repeated ambiguity—not on raw sentiment alone—and send a structured handoff payload (<WidgetRef kind="node" id="node_handoff">Escalation Handoff</WidgetRef>) because human specialists never receive the chat transcript.
+
+### Companion Engines Composed in Scenario 1
+
+| Concern | Companion Engine | Topic Lesson |
+| :--- | :--- | :--- |
+| `stop_reason` loop & parallel `tool_result` batching | `agent-loop-stepper` | Lesson 1.1 |
+| Refund/order tool boundaries & least-privilege distribution | `tool-schema-workbench` | Lessons 2.1, 2.3 |
+| Structured MCP error taxonomy vs empty results | `mcp-protocol-inspector` | Lesson 2.2 |
+| Deterministic `PreToolUse` / `PostToolUse` & handoffs | `hook-lifecycle-sandbox` | *This Lesson* |
+| Pinned case facts, tool trimming & sliding windows | `context-window-budgeter` | Lesson 5.1 |
+| Explicit escalation vs solvable frustration triage | `reliability-escalation-router` | Lesson 5.2 |
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> at <WidgetRef kind="step" stepIndex={1}>Identity & Ceiling Gate</WidgetRef> to watch a prompt-only refund policy fail open on exit code 1, drop fields via partial `updatedInput`, pass raw carrier codes, and emit bare escalations. Repair every control or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>, then take the 4-item cross-domain Test.

@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { RoadmapView } from "@/components/roadmap-view";
+import { SystemClock } from "@/core/ports/clock";
 import { computeRoadmapOverview } from "@/core/roadmap/topics";
 import { getDb } from "@/db/client";
 import { getLearnerLessonProgress } from "@/db/repositories/learner-progress";
 import { resolveVerifiedLearner } from "@/lib/auth/resolve-learner";
 import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
+import { loadLearnerMemoryOverview } from "@/lib/memory/memory-view-service";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +25,15 @@ export default async function HomePage() {
     redirect("/login");
   }
 
-  const progress = await getLearnerLessonProgress(db, resolved.learner.learnerId);
+  const [progress, memory] = await Promise.all([
+    getLearnerLessonProgress(db, resolved.learner.learnerId),
+    loadLearnerMemoryOverview(db, resolved.learner.learnerId, new SystemClock().now()),
+  ]);
   const overview = computeRoadmapOverview(progress);
 
   return (
     <AppShell>
-      <RoadmapView overview={overview} />
+      <RoadmapView overview={overview} upNextCards={memory.upNextCards} />
     </AppShell>
   );
 }

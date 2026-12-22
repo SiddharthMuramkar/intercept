@@ -1,0 +1,15 @@
+## Everyday Analogy: Office Keycards & Lobby Directory
+
+Shared office tools belong on the **team badge board** (`.mcp.json`) with lockers holding personal tokens (`${GITHUB_TOKEN}`), while your personal gadget experiments stay in your **own desk drawer** (`~/.claude.json`).
+
+- **Resources = Lobby directory:** Shows what rooms and files exist so the agent stops knocking on every door.
+- **Tools = Actions:** Actually doing a lookup or update.
+- **Prompts = Templates:** Reusable checklists people trigger on purpose.
+- **Standard SaaS?** Grab an existing community server instead of building Jira integration from scratch.
+
+## Quick Checklist
+
+1. Team servers → `.mcp.json` using `${VAR}` expansion (never hardcoded tokens).
+2. Personal/experimental servers → `~/.claude.json`.
+3. Expose doc trees, schemas, and summaries as **MCP Resources**.
+4. Always declare `"type": "http"` for URL servers, and remember whole-entry scope precedence (`managed > local > project > user`).

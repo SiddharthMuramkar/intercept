@@ -1,0 +1,23 @@
+## Spawning Subagents & Passing Explicit Context
+
+Configuring a multi-agent system in the Claude Agent SDK turns on four concrete contracts (<WidgetRef kind="lines" fileId="spawn-config.ts" startLine={1} endLine={8}>coordinatorOptions</WidgetRef>).
+
+### 1. Include `"Task"` in Coordinator `allowedTools`
+
+In CCAR-F v1.2, the coordinator (<WidgetRef kind="node" id="node_coordinator">Coordinator</WidgetRef>) must explicitly include **`"Task"`** in `allowedTools` alongside its `AgentDefinition` entries (`description`, `prompt`, scoped `tools`). Without it, the coordinator has no permission to invoke specialists. *(See **Runtime Note RN-18** below for the late-2026 `"Agent"` tool rename.)*
+
+### 2. Fan Out Independent Subagents in One Turn
+
+Do **not** spawn <WidgetRef kind="node" id="node_sub_patents">Patent Search Subagent</WidgetRef> on turn 1, wait for its result, and only then spawn <WidgetRef kind="node" id="node_sub_clinical">Clinical Trials Subagent</WidgetRef> on turn 2. Emit **multiple `Task` `tool_use` blocks in a single coordinator response** (<WidgetRef kind="lines" fileId="spawn-config.ts" startLine={9} endLine={9}>single-turn fan-out</WidgetRef>) so independent research branches execute concurrently.
+
+### 3. Pass Structured Content and Metadata Explicitly
+
+When handing off to <WidgetRef kind="node" id="node_sub_writer">Synthesis Subagent</WidgetRef>, embed **both** the extracted findings **and** provenance metadata (source URL, publication date, exact claim IDs) directly in the prompt payload. Writing *"summarize what the patent and clinical subagents found above"* fails because the synthesis subagent starts with an empty context window.
+
+### 4. Delegate Goals & Quality Criteria, Not Rigid Scripts
+
+Give subagents clear research objectives, output format requirements, and verification criteria instead of dictating line-by-line search click sequences. Goal-oriented briefs let specialists adapt when a query returns unexpected terminology or sparse results.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, inspect why <WidgetRef kind="step" stepIndex={1}>Step 2</WidgetRef> blocks spawning altogether, then repair all three settings before comparing with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>.

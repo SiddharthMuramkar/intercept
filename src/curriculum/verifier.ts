@@ -546,6 +546,7 @@ export function scanBuildArtifactsForKeyLeakage(
     ".cjs",
     ".json",
     ".map",
+    ".css",
   ]);
 
   const forbiddenMarkers = [
@@ -553,6 +554,7 @@ export function scanBuildArtifactsForKeyLeakage(
     "distractorRationales",
     "winningRationale",
     "src/curriculum/keys/",
+    "content/curriculum/keys",
   ];
 
   // Build distinctive 40-char excerpts from each key's winning & distractor rationales
@@ -969,7 +971,7 @@ export function verifyCurriculum(
     if (key.allowOutOfScopeDistractor) {
       for (const topicId of key.allowOutOfScopeDistractor.section17TopicIds) {
         const rule = SECTION_17_OUT_OF_SCOPE_RULES.find((r) => r.id === topicId);
-        if (!rule || !rule.allowDistractorException) {
+        if (!rule?.allowDistractorException) {
           issues.push({
             code: "SECTION_17_DISALLOWED_EXCEPTION",
             severity: "error",

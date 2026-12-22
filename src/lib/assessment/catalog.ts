@@ -19,6 +19,8 @@ export interface MisconceptionInfo {
 export interface AssessmentCatalog {
   /** Verified Test items for a Lesson, in authored order. */
   getLessonTestItems(lessonId: string): readonly AssessmentItemPublic[];
+  /** Verified Strict Mock Exam items (`pool === "mock"`), in registration order. */
+  getMockItems(): readonly AssessmentItemPublic[];
   /** Verified items strictly belonging to the requested Assessment pool. */
   getPoolItems(pool: AssessmentPool): readonly AssessmentItemPublic[];
   /**
@@ -81,6 +83,7 @@ export function createAssessmentCatalog(sources: CatalogSources): AssessmentCata
 
   return {
     getLessonTestItems: (lessonId) => byLesson.get(lessonId) ?? [],
+    getMockItems: () => byPool.mock,
     getPoolItems: (pool) => byPool[pool],
     getDrillCandidates: () => drillCandidates,
     getPublicItem: (itemId) => publicById.get(itemId),

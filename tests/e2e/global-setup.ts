@@ -4,7 +4,9 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { createDbClient } from "@/db/client";
 import { startEphemeralPg18 } from "../helpers/pg18-harness";
+import { seedMockFixtureMetadata } from "../helpers/seed-mock-fixture";
 import { startLithosAiStub } from "./helpers/lithosai-stub";
 import { startParallelStub, startTeiStub } from "./helpers/rag-stubs";
 
@@ -124,6 +126,12 @@ export default async function globalSetup() {
     },
     stdio: "inherit",
   });
+  const adminClient = createDbClient(pg.adminUrl);
+  try {
+    await seedMockFixtureMetadata(adminClient.db);
+  } finally {
+    await adminClient.pool.end();
+  }
   try {
     const ragIngestResult = await execFileAsync(
       "pnpm",

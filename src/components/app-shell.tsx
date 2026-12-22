@@ -1,4 +1,4 @@
-import { ArrowUpRight, Compass, LogOut, Target } from "lucide-react";
+import { ArrowUpRight, Compass, LogOut, Target, Timer } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CCAR_F_BLUEPRINT_VERSION, CCAR_F_EXAM_GUIDE_PDF_URL } from "@/core/roadmap/topics";
@@ -52,6 +52,13 @@ export function AppShell({ children, breadcrumb, showSignOut = true }: AppShellP
             >
               <Target className="h-4 w-4 text-[var(--accent-sand-dim)]" aria-hidden="true" />
               <span>Drills</span>
+            </Link>
+            <Link
+              href="/mocks"
+              className="inline-flex items-center gap-1.5 min-h-[36px] rounded-[var(--radius-md)] px-2.5 text-sm text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)] transition-colors"
+            >
+              <Timer className="h-4 w-4 text-[var(--accent-sand-dim)]" aria-hidden="true" />
+              <span>Mock Exams</span>
             </Link>
             <a
               href={CCAR_F_EXAM_GUIDE_PDF_URL}

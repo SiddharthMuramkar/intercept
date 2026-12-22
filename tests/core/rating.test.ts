@@ -69,4 +69,24 @@ describe("objective FSRS-7 rating mapping", () => {
         .rating,
     ).toBe(Rating.Hard);
   });
+
+  it("requires a novel Exam Scenario for Easy novel-transfer credit in Scenario Drills", () => {
+    const sameScenario = mapObjectiveRating({
+      ...fresh,
+      context: "scenario_drill",
+      priorConceptReps: 2,
+      isNovelScenario: false,
+    });
+    expect(sameScenario.rating).toBe(Rating.Good);
+    expect(sameScenario.isNovelTransfer).toBe(false);
+
+    const novelScenario = mapObjectiveRating({
+      ...fresh,
+      context: "scenario_drill",
+      priorConceptReps: 2,
+      isNovelScenario: true,
+    });
+    expect(novelScenario.rating).toBe(Rating.Easy);
+    expect(novelScenario.isNovelTransfer).toBe(true);
+  });
 });

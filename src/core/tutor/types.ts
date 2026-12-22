@@ -3,7 +3,7 @@ import { parseStoredCitations } from "@/core/rag/citations";
 import type { RetrievalFallbackNotice, TutorCitation } from "@/core/rag/types";
 import type { TutorWidgetCommand, WidgetStateSnapshot } from "@/widgets/contract";
 
-export type TutorScopeType = "lesson" | "test_debrief" | "mock_debrief";
+export type TutorScopeType = "lesson" | "test_debrief" | "drill_debrief" | "mock_debrief";
 export type TutorSessionStatus = "active" | "closed" | "rolled_over";
 export type TutorExtractionStatus = "pending" | "queued" | "completed" | "skipped" | "failed";
 export type TutorModeHint = "auto" | "explain";
@@ -13,6 +13,8 @@ export interface TutorSessionScope {
   readonly scopeType: TutorScopeType;
   readonly lessonId?: string | null;
   readonly attemptId?: string | null;
+  readonly drillId?: string | null;
+  readonly drillItemId?: string | null;
   readonly mockSessionId?: string | null;
 }
 
@@ -22,6 +24,8 @@ export interface TutorSessionRecord {
   readonly scopeType: TutorScopeType;
   readonly lessonId: string | null;
   readonly attemptId: string | null;
+  readonly drillId: string | null;
+  readonly drillItemId: string | null;
   readonly mockSessionId: string | null;
   readonly status: TutorSessionStatus;
   readonly supersededBySessionId: string | null;
@@ -79,6 +83,8 @@ export interface PublicTutorSession {
   readonly scopeType: TutorScopeType;
   readonly lessonId: string | null;
   readonly attemptId: string | null;
+  readonly drillId: string | null;
+  readonly drillItemId: string | null;
   readonly status: TutorSessionStatus;
   readonly rolloverSummary: string | null;
   readonly learnerTurnCount: number;
@@ -139,6 +145,8 @@ export function toPublicTutorSession(session: TutorSessionRecord): PublicTutorSe
     scopeType: session.scopeType,
     lessonId: session.lessonId,
     attemptId: session.attemptId,
+    drillId: session.drillId,
+    drillItemId: session.drillItemId,
     status: session.status,
     rolloverSummary: session.rolloverSummary,
     learnerTurnCount: session.learnerTurnCount,

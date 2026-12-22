@@ -163,7 +163,9 @@ export function buildTutorMessages(input: BuildTutorMessagesInput): TutorWireMes
       ? "Lesson Canon Reference"
       : input.scopeType === "test_debrief"
         ? "Submitted Lesson Test Debrief Reference"
-        : "Submitted Mock Exam Debrief Reference";
+        : input.scopeType === "drill_debrief"
+          ? "Submitted Scenario Drill Item Debrief Reference"
+          : "Submitted Mock Exam Debrief Reference";
 
   const memoryParts = [`[Frozen Session-Start Learner Memory]\n${input.frozenMemorySnapshot}`];
   if (input.rolloverSummary && input.rolloverSummary.trim().length > 0) {

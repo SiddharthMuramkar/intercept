@@ -11,6 +11,8 @@ import type { LessonTutorContext, TestDebriefTutorContext } from "@/lib/api/tuto
 import { getStaticAssessmentCatalog } from "@/lib/assessment/static-catalog";
 import { getTestAttempt } from "@/lib/assessment/test-service";
 
+export { resolveDrillDebriefTutorContext } from "@/lib/drills/drill-debrief-context";
+
 /**
  * Runtime-only LithosAI adapter factory (reads env dynamically on every call so
  * zero URLs or keys are ever baked into Docker images at build time).

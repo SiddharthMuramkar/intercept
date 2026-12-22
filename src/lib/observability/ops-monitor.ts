@@ -1,6 +1,7 @@
 import "server-only";
 
 import { statfs } from "node:fs/promises";
+import os from "node:os";
 import type { Pool } from "pg";
 import {
   CACHE_HIT_MIN_PCT,
@@ -82,7 +83,7 @@ export interface OpsDashboardPayload extends CollectedOpsSnapshot {
 }
 
 export async function readHostDiskUsage(
-  targetPath: string = process.cwd(),
+  targetPath: string = process.env.VERCEL === "1" ? os.tmpdir() : process.cwd(),
 ): Promise<DiskUsageInfo> {
   const stats = await statfs(targetPath);
   const totalBytes = Number(stats.blocks) * Number(stats.bsize);

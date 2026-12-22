@@ -1,0 +1,28 @@
+## Why 97% Aggregate Accuracy Still Causes Silent Outages
+
+A single headline metric like **97% overall accuracy** hides skew across document classes and extracted fields. If standard digital forms represent 90% of volume at 99% accuracy, a rare 4% document type failing at 68% barely nudges the global average—yet drives the majority of costly downstream errors.
+
+### 1. Segment Accuracy Before Reducing Human Review
+
+Always break evaluation results down by **document type and field segment** (<WidgetRef kind="node" id="node_calibration_matrix">Segment Calibration Matrix</WidgetRef>) before turning off human sign-off. Approve automation per segment only once each high-stakes segment meets its target bar independently.
+
+### 2. Calibrate Per-Field Thresholds on Labeled Validation Sets
+
+Raw self-reported model confidence (`0.91`) is **not** a calibrated probability. Have the extraction step emit **field-level confidence scores**, then calibrate review thresholds empirically against a **labeled validation set** (<WidgetRef kind="lines" fileId="review-calibration.ts" startLine={1} endLine={1}>line 1</WidgetRef>) so limited reviewer capacity focuses on genuinely risky fields.
+
+### 3. Route Low-Confidence and Contradictory Cases Fail-Closed
+
+Send two categories directly to human review (<WidgetRef kind="node" id="node_human_handoff">Human Handoff Packet</WidgetRef>, <WidgetRef kind="lines" fileId="review-calibration.ts" startLine={2} endLine={3}>lines 2–3</WidgetRef>):
+
+- **Ambiguous or contradictory source documents**—even when confidence looks high.
+- **Fields falling below the calibrated segment threshold.**
+
+### 4. Monitor High-Confidence Automation with Stratified Random Sampling
+
+Zero review on "high-confidence" automated outputs blinds teams to silent template changes and novel error patterns. Continuously draw **stratified random samples** across document types and fields (<WidgetRef kind="node" id="node_audit_sampler">Stratified Audit Sampler</WidgetRef>, <WidgetRef kind="lines" fileId="review-calibration.ts" startLine={4} endLine={4}>line 4</WidgetRef>) to measure true ongoing error rates.
+
+See <WidgetRef kind="node" id="node_runtime_notes">Runtime Notes</WidgetRef> for eval pairing context.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef> to inspect how aggregate accuracy masks the 68% `Amended Acreage Addenda` segment at <WidgetRef kind="step" stepIndex={3}>Segment 4</WidgetRef>, then repair all four controls (or compare with <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

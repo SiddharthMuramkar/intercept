@@ -35,6 +35,36 @@ import { lessonMeta as lesson46Meta } from "@/curriculum/public/lessons/topic-4-
 import { runtimeNotes as lesson46RuntimeNotes } from "@/curriculum/public/lessons/topic-4-prompt-structured-output/lesson-4-6/runtime-notes";
 import Lesson46SimplerProse from "@/curriculum/public/lessons/topic-4-prompt-structured-output/lesson-4-6/simpler-view.mdx";
 import { widgetConfig as lesson46WidgetConfig } from "@/curriculum/public/lessons/topic-4-prompt-structured-output/lesson-4-6/widget.config";
+import Lesson51Prose from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-1/lesson.mdx";
+import { lessonMeta as lesson51Meta } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-1/meta";
+import { runtimeNotes as lesson51RuntimeNotes } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-1/runtime-notes";
+import Lesson51SimplerProse from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-1/simpler-view.mdx";
+import { widgetConfig as lesson51WidgetConfig } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-1/widget.config";
+import Lesson52Prose from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-2/lesson.mdx";
+import { lessonMeta as lesson52Meta } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-2/meta";
+import { runtimeNotes as lesson52RuntimeNotes } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-2/runtime-notes";
+import Lesson52SimplerProse from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-2/simpler-view.mdx";
+import { widgetConfig as lesson52WidgetConfig } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-2/widget.config";
+import Lesson53Prose from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-3/lesson.mdx";
+import { lessonMeta as lesson53Meta } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-3/meta";
+import { runtimeNotes as lesson53RuntimeNotes } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-3/runtime-notes";
+import Lesson53SimplerProse from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-3/simpler-view.mdx";
+import { widgetConfig as lesson53WidgetConfig } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-3/widget.config";
+import Lesson54Prose from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-4/lesson.mdx";
+import { lessonMeta as lesson54Meta } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-4/meta";
+import { runtimeNotes as lesson54RuntimeNotes } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-4/runtime-notes";
+import Lesson54SimplerProse from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-4/simpler-view.mdx";
+import { widgetConfig as lesson54WidgetConfig } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-4/widget.config";
+import Lesson55Prose from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-5/lesson.mdx";
+import { lessonMeta as lesson55Meta } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-5/meta";
+import { runtimeNotes as lesson55RuntimeNotes } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-5/runtime-notes";
+import Lesson55SimplerProse from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-5/simpler-view.mdx";
+import { widgetConfig as lesson55WidgetConfig } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-5/widget.config";
+import Lesson56Prose from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-6/lesson.mdx";
+import { lessonMeta as lesson56Meta } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-6/meta";
+import { runtimeNotes as lesson56RuntimeNotes } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-6/runtime-notes";
+import Lesson56SimplerProse from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-6/simpler-view.mdx";
+import { widgetConfig as lesson56WidgetConfig } from "@/curriculum/public/lessons/topic-5-context-reliability/lesson-5-6/widget.config";
 import {
   type LessonMeta,
   LessonMetaSchema,
@@ -122,6 +152,48 @@ const LESSONS: Readonly<Record<string, RegisteredLesson>> = {
     runtimeNotes: lesson46RuntimeNotes,
     Prose: Lesson46Prose,
     SimplerProse: Lesson46SimplerProse,
+  }),
+  [lesson51Meta.lessonId]: register({
+    meta: lesson51Meta,
+    widgetConfig: lesson51WidgetConfig,
+    runtimeNotes: lesson51RuntimeNotes,
+    Prose: Lesson51Prose,
+    SimplerProse: Lesson51SimplerProse,
+  }),
+  [lesson52Meta.lessonId]: register({
+    meta: lesson52Meta,
+    widgetConfig: lesson52WidgetConfig,
+    runtimeNotes: lesson52RuntimeNotes,
+    Prose: Lesson52Prose,
+    SimplerProse: Lesson52SimplerProse,
+  }),
+  [lesson53Meta.lessonId]: register({
+    meta: lesson53Meta,
+    widgetConfig: lesson53WidgetConfig,
+    runtimeNotes: lesson53RuntimeNotes,
+    Prose: Lesson53Prose,
+    SimplerProse: Lesson53SimplerProse,
+  }),
+  [lesson54Meta.lessonId]: register({
+    meta: lesson54Meta,
+    widgetConfig: lesson54WidgetConfig,
+    runtimeNotes: lesson54RuntimeNotes,
+    Prose: Lesson54Prose,
+    SimplerProse: Lesson54SimplerProse,
+  }),
+  [lesson55Meta.lessonId]: register({
+    meta: lesson55Meta,
+    widgetConfig: lesson55WidgetConfig,
+    runtimeNotes: lesson55RuntimeNotes,
+    Prose: Lesson55Prose,
+    SimplerProse: Lesson55SimplerProse,
+  }),
+  [lesson56Meta.lessonId]: register({
+    meta: lesson56Meta,
+    widgetConfig: lesson56WidgetConfig,
+    runtimeNotes: lesson56RuntimeNotes,
+    Prose: Lesson56Prose,
+    SimplerProse: Lesson56SimplerProse,
   }),
 };
 

@@ -5,8 +5,12 @@ import { engine as agentLoopStepper } from "@/widgets/engines/agent-loop-stepper
 import { AgentLoopStepperView } from "@/widgets/engines/agent-loop-stepper/view";
 import { engine as batchVsRealtimeCalculator } from "@/widgets/engines/batch-vs-realtime-calculator/engine";
 import { BatchVsRealtimeCalculatorView } from "@/widgets/engines/batch-vs-realtime-calculator/view";
+import { engine as contextWindowBudgeter } from "@/widgets/engines/context-window-budgeter/engine";
+import { ContextWindowBudgeterView } from "@/widgets/engines/context-window-budgeter/view";
 import { engine as promptOutputComparator } from "@/widgets/engines/prompt-output-comparator/engine";
 import { PromptOutputComparatorView } from "@/widgets/engines/prompt-output-comparator/view";
+import { engine as reliabilityEscalationRouter } from "@/widgets/engines/reliability-escalation-router/engine";
+import { ReliabilityEscalationRouterView } from "@/widgets/engines/reliability-escalation-router/view";
 import { engine as schemaRetryPipeline } from "@/widgets/engines/schema-retry-pipeline/engine";
 import { SchemaRetryPipelineView } from "@/widgets/engines/schema-retry-pipeline/view";
 
@@ -42,6 +46,14 @@ const MODULES: Partial<Record<WidgetEngineId, WidgetModule>> = {
   "batch-vs-realtime-calculator": {
     engine: batchVsRealtimeCalculator,
     View: BatchVsRealtimeCalculatorView,
+  },
+  "context-window-budgeter": {
+    engine: contextWindowBudgeter,
+    View: ContextWindowBudgeterView,
+  },
+  "reliability-escalation-router": {
+    engine: reliabilityEscalationRouter,
+    View: ReliabilityEscalationRouterView,
   },
 };
 

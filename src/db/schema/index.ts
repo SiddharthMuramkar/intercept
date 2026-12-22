@@ -1,2 +1,13 @@
+export {
+  learnerItemExposure,
+  testAttemptAnswers,
+  testAttempts,
+} from "./assessment";
 export { assessmentItems, concepts, lessons, misconceptions, topics } from "./curriculum";
 export { learnerLessonProgress, learners } from "./learners";
+export {
+  conceptReviewLog,
+  learnerConceptState,
+  learnerMisconceptionEvents,
+  learnerMisconceptions,
+} from "./memory";

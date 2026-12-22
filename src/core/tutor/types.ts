@@ -1,4 +1,6 @@
 import type { TutorToolCall, TutorUsage } from "@/core/ports/tutor-model";
+import { parseStoredCitations } from "@/core/rag/citations";
+import type { RetrievalFallbackNotice, TutorCitation } from "@/core/rag/types";
 import type { TutorWidgetCommand, WidgetStateSnapshot } from "@/widgets/contract";
 
 export type TutorScopeType = "lesson" | "test_debrief" | "mock_debrief";
@@ -65,6 +67,7 @@ export interface PublicTutorMessage {
   readonly role: "user" | "assistant" | "tool";
   readonly content: string | null;
   readonly escalatedFromSimplerView: boolean;
+  readonly citations: readonly TutorCitation[];
   readonly finishReason: string | null;
   readonly truncated: boolean;
   readonly createdAt: string;
@@ -106,6 +109,11 @@ export type TutorClientStreamEvent =
       readonly callId: string;
       readonly command: TutorWidgetCommand;
       readonly label: string;
+    }
+  | {
+      readonly type: "citations";
+      readonly citations: readonly TutorCitation[];
+      readonly fallbackNotice: RetrievalFallbackNotice | null;
     }
   | {
       readonly type: "completed";
@@ -150,6 +158,7 @@ export function toPublicTutorMessages(
       role: m.role,
       content: m.content,
       escalatedFromSimplerView: m.escalatedFromSimplerView,
+      citations: parseStoredCitations(m.citations),
       finishReason: m.finishReason,
       truncated: m.finishReason === "length",
       createdAt: m.createdAt.toISOString(),

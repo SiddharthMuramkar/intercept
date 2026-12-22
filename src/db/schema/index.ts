@@ -14,5 +14,6 @@ export {
   learnerMisconceptions,
   tutorSessionSummaries,
 } from "./memory";
+export { mockExamItems, mockExamSessions } from "./mock-exam";
 export { ragChunks } from "./rag";
 export { tutorMessages, tutorSessions } from "./tutor";

@@ -10,6 +10,8 @@ import { getRegisteredLesson } from "@/features/lesson/server/lesson-registry";
 import type { LessonTutorContext, TestDebriefTutorContext } from "@/lib/api/tutor-handler";
 import { getStaticAssessmentCatalog } from "@/lib/assessment/static-catalog";
 import { getTestAttempt } from "@/lib/assessment/test-service";
+import { getRuntimeMockExamCatalog } from "@/lib/mock-exam/runtime-catalog";
+import { getMockExamSession } from "@/lib/mock-exam/service";
 
 export { resolveDrillDebriefTutorContext } from "@/lib/drills/drill-debrief-context";
 
@@ -140,6 +142,62 @@ export async function resolveTestDebriefTutorContext(
     if (item.misconception) {
       lines.push(
         `Misconception Triggered: ${item.misconception.code} — ${item.misconception.title}. Remediation: ${item.misconception.remediationHint}`,
+      );
+    }
+  }
+
+  return {
+    status: "submitted",
+    contextPrefix: lines.join("\n"),
+  };
+}
+
+/**
+ * Loads post-finalization Mock Exam debrief context under RLS.
+ * Strictly refuses to expose item keys or rationales while `in_progress`.
+ */
+export async function resolveMockDebriefTutorContext(
+  db: AppDb,
+  clock: Clock,
+  learnerId: string,
+  mockSessionId: string,
+): Promise<TestDebriefTutorContext | null> {
+  const session = await getMockExamSession(
+    { db, clock, catalog: getRuntimeMockExamCatalog() },
+    { learnerId, sessionId: mockSessionId },
+  );
+  if (!session) {
+    return null;
+  }
+  if (session.status === "in_progress") {
+    return { status: "in_progress" };
+  }
+
+  const modeLabel =
+    session.mode === "strict"
+      ? "Strict Mock Exam"
+      : "Repeat Practice Mock (excluded from Simulated Readiness Score)";
+  const lines: string[] = [
+    `[Exam Canon (CCAR-F v${session.blueprintVersion})] Finalized ${modeLabel} Debrief`,
+    `Status: ${session.status} | Score: ${session.report.scoreCorrect}/${session.report.scoreTotal} (Answered: ${session.report.answeredCount}, Unanswered: ${session.report.unansweredCount})`,
+    session.report.simulatedReadinessScore !== null
+      ? `Simulated Readiness Score: ${session.report.simulatedReadinessScore} / 1000`
+      : "Simulated Readiness Score: excluded (Repeat Practice Mock)",
+    "Widget mutations are DISABLED during debriefs. Coach strictly from the graded items below.",
+  ];
+
+  for (const item of session.items) {
+    const statusText =
+      item.selectedDisplay === null ? "UNANSWERED" : item.isCorrect ? "CORRECT" : "INCORRECT";
+    lines.push(
+      "",
+      `Q${item.position} (${item.itemId} · ${item.scenarioId} · ${item.examDomain}): ${statusText}${item.flagged ? " [Flagged]" : ""}`,
+      `Chosen: ${item.selectedDisplay ?? "none"} | Correct: ${item.correctDisplay}`,
+      `Winning Rationale: ${item.correctRationale}`,
+    );
+    if (item.misconception) {
+      lines.push(
+        `Misconception: ${item.misconception.code} — ${item.misconception.title}. Remediation: ${item.misconception.remediationHint}`,
       );
     }
   }

@@ -65,7 +65,7 @@ const NOOP_LOGGER: MemoryWorkerLogger = {
  * Starts the dedicated `pg-boss` v12 Learner Memory worker in its isolated `pgboss` schema.
  *
  * Guarantees:
- * - `createSchema: false` (schema bootstrapped by migration 0014 / postgres init with least privilege).
+ * - `createSchema: false` (schema bootstrapped by migration 0016 / postgres init with least privilege).
  * - `groupConcurrency: 1` per Learner so extractions for the same Learner serialize strictly.
  * - `policy: "exclusive"` + `singletonKey = tutorSessionId` prevents duplicate session jobs.
  * - Scheduled 10-minute idle-timeout sweep closes open sessions and enqueues extraction atomically.

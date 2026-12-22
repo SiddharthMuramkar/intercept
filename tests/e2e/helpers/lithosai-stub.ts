@@ -32,6 +32,33 @@ function lastUserText(body: Record<string, unknown>): string {
   return "";
 }
 
+function countToolMessages(body: Record<string, unknown>): number {
+  const messages = Array.isArray(body.messages)
+    ? (body.messages as Array<Record<string, unknown>>)
+    : [];
+  let lastUserIdx = -1;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i]?.role === "user") {
+      lastUserIdx = i;
+      break;
+    }
+  }
+  return messages.slice(lastUserIdx + 1).filter((m) => m?.role === "tool").length;
+}
+
+function lastToolResultContent(body: Record<string, unknown>): string {
+  const messages = Array.isArray(body.messages)
+    ? (body.messages as Array<Record<string, unknown>>)
+    : [];
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    if (msg?.role === "tool" && typeof msg.content === "string") {
+      return msg.content;
+    }
+  }
+  return "";
+}
+
 function hasToolResultTail(body: Record<string, unknown>): boolean {
   const messages = Array.isArray(body.messages)
     ? (body.messages as Array<Record<string, unknown>>)
@@ -99,6 +126,7 @@ export async function startLithosAiStub(): Promise<LithosAiStubHandle> {
 
       const userPrompt = lastUserText(body);
       const isToolFollowUp = hasToolResultTail(body);
+      const toolResultCount = countToolMessages(body);
       const reasoningMarker = `E2E_REASONING_TURN_${record.index}`;
 
       writeSse(res, {
@@ -181,6 +209,91 @@ export async function startLithosAiStub(): Promise<LithosAiStubHandle> {
           ],
         });
         writeSse(res, { choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+      } else if (userPrompt.includes("[[search-official-docs]]") && !isToolFollowUp) {
+        writeSse(res, {
+          choices: [
+            {
+              index: 0,
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: `call_search_${record.index}`,
+                    type: "function",
+                    function: {
+                      name: "search_official_docs",
+                      arguments: JSON.stringify({
+                        objective: "Check live handling-stop-reasons docs",
+                        search_queries: ["handling stop reasons pause_turn"],
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+        writeSse(res, { choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+      } else if (userPrompt.includes("[[search-three-calls]]") && toolResultCount < 3) {
+        writeSse(res, {
+          choices: [
+            {
+              index: 0,
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: `call_cap_${record.index}_${toolResultCount}`,
+                    type: "function",
+                    function: {
+                      name: "search_official_docs",
+                      arguments: JSON.stringify({
+                        objective: `Check docs attempt ${toolResultCount + 1}`,
+                        search_queries: ["claude stop_reason docs"],
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+        writeSse(res, { choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+      } else if (userPrompt.includes("[[search-forged-url]]") && !isToolFollowUp) {
+        writeSse(res, {
+          choices: [
+            {
+              index: 0,
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: `call_forged_${record.index}`,
+                    type: "function",
+                    function: {
+                      name: "read_doc_page",
+                      arguments: JSON.stringify({
+                        urls: ["https://evil.example.com/phish"],
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+        writeSse(res, { choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+      } else if (isToolFollowUp && userPrompt.includes("[[search-")) {
+        const lastTool = lastToolResultContent(body);
+        const content = lastTool.includes("url_not_allowlisted")
+          ? "Exam Canon (CCAR-F v1.2): I can only read official allowlisted Anthropic and MCP docs."
+          : lastTool.includes("live_search_cap_reached")
+            ? "Exam Canon (CCAR-F v1.2): Reached the 2-call live search limit; answering from retrieved sources."
+            : lastTool.includes("live_search_unavailable")
+              ? "Exam Canon (CCAR-F v1.2): Live search is temporarily unavailable, so I grounded this answer in local Hybrid RAG."
+              : "Exam Canon (CCAR-F v1.2) & [Live Runtime]: pause_turn and refusal are additional live stop_reason values.";
+        writeSse(res, { choices: [{ index: 0, delta: { content } }] });
+        writeSse(res, { choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
       } else if (isToolFollowUp) {
         writeSse(res, {
           choices: [

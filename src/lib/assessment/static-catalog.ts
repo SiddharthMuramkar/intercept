@@ -1,4 +1,6 @@
 import "server-only";
+// TEMPORARY initial Scenario Drill seed (#24); remove when #35 + #36 (S1–S6 banks = 90 items) sync.
+import { itemKeys as drillSeedItemKeys } from "@/curriculum/keys/drills/seed";
 import { itemKeys as lesson11ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-1";
 import { itemKeys as lesson12ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-2";
 import { itemKeys as lesson13ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-3";
@@ -35,6 +37,8 @@ import { itemKeys as lesson63ItemKeys } from "@/curriculum/keys/tests/topic-6-ex
 import { itemKeys as lesson64ItemKeys } from "@/curriculum/keys/tests/topic-6-exam-scenarios/lesson-6-4";
 import { itemKeys as lesson65ItemKeys } from "@/curriculum/keys/tests/topic-6-exam-scenarios/lesson-6-5";
 import { itemKeys as lesson66ItemKeys } from "@/curriculum/keys/tests/topic-6-exam-scenarios/lesson-6-6";
+// TEMPORARY initial Scenario Drill seed (#24); remove when #35 + #36 (S1–S6 banks = 90 items) sync.
+import { publicItems as drillSeedPublicItems } from "@/curriculum/public/items/drills/seed";
 import { publicItems as lesson11PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-1";
 import { publicItems as lesson12PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-2";
 import { publicItems as lesson13PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-3";
@@ -82,6 +86,7 @@ import { type AssessmentCatalog, createAssessmentCatalog } from "./catalog";
  * registered, so later tickets cannot forget a Lesson.
  */
 export const REGISTERED_PUBLIC_ITEM_SETS: readonly (readonly unknown[])[] = [
+  drillSeedPublicItems,
   lesson11PublicItems,
   lesson12PublicItems,
   lesson13PublicItems,
@@ -120,6 +125,7 @@ export const REGISTERED_PUBLIC_ITEM_SETS: readonly (readonly unknown[])[] = [
   lesson66PublicItems,
 ];
 export const REGISTERED_KEY_SETS: readonly (readonly unknown[])[] = [
+  drillSeedItemKeys,
   lesson11ItemKeys,
   lesson12ItemKeys,
   lesson13ItemKeys,

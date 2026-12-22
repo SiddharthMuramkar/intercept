@@ -13,6 +13,11 @@ export interface RatingInput {
   readonly context: ReviewContext;
   /** Reviews already recorded for the primary Concept before this one. */
   readonly priorConceptReps: number;
+  /**
+   * Whether this item's Exam Scenario has not yet been seen for the primary Concept.
+   * Defaults to `true` when omitted so callers that only distinguish context stay compatible.
+   */
+  readonly isNovelScenario?: boolean;
 }
 
 export interface RatingDecision {
@@ -53,7 +58,7 @@ export function mapObjectiveRating(input: RatingInput): RatingDecision {
     return { rating: Rating.Hard, sameItemWithin24h: false, isNovelTransfer: false };
   }
 
-  const novelContext = input.context !== "lesson_test";
+  const novelContext = input.context !== "lesson_test" && (input.isNovelScenario ?? true);
   if (novelContext && input.priorConceptReps >= 1) {
     return { rating: Rating.Easy, sameItemWithin24h: false, isNovelTransfer: true };
   }

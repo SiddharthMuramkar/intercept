@@ -57,6 +57,8 @@ class InMemoryTutorRepo implements TutorSessionRepository {
       scopeType: input.scope.scopeType,
       lessonId: input.scope.lessonId ?? null,
       attemptId: input.scope.attemptId ?? null,
+      drillId: input.scope.drillId ?? null,
+      drillItemId: input.scope.drillItemId ?? null,
       mockSessionId: input.scope.mockSessionId ?? null,
       status: "active",
       supersededBySessionId: null,

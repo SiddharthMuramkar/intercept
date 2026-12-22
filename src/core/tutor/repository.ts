@@ -81,11 +81,18 @@ export function scopeMatchesRow(
     scopeType: TutorScopeType;
     lessonId: string | null;
     attemptId: string | null;
+    drillId: string | null;
+    drillItemId: string | null;
     mockSessionId: string | null;
   },
 ): boolean {
   if (scope.scopeType !== row.scopeType) return false;
   if (scope.scopeType === "lesson") return (scope.lessonId ?? null) === row.lessonId;
   if (scope.scopeType === "test_debrief") return (scope.attemptId ?? null) === row.attemptId;
+  if (scope.scopeType === "drill_debrief") {
+    return (
+      (scope.drillId ?? null) === row.drillId && (scope.drillItemId ?? null) === row.drillItemId
+    );
+  }
   return (scope.mockSessionId ?? null) === row.mockSessionId;
 }

@@ -1,0 +1,413 @@
+import "server-only";
+import type { AssessmentItemKey } from "@/curriculum/schema";
+
+export const itemKeys: readonly AssessmentItemKey[] = [
+  {
+    itemId: "item-drill-s6-01",
+    correctOption: "C",
+    winningRationale:
+      "Human adjusters step in blind without access to the agent's chat log. Passing a structured handoff containing document ID, extracted values, exact discrepancy comparisons, and policy checks lets them resolve the claim immediately without starting over.",
+    distractorRationales: {
+      A: "Incorrect (DA-5): Blaming adjuster training ignores the real interface defect, and dumping raw tool retry transcripts obscures key facts.",
+      B: "Incorrect (DA-1): A vague one-line escalation forces adjusters to re-read every raw document from scratch.",
+      C: "Correct: Structured escalation payloads equip downstream humans with verifiable evidence, discrepancies, and checks already completed.",
+      D: "Incorrect (DA-6): Auto-rejecting mismatched claims skips required human judgment on ambiguous coverage exceptions.",
+    },
+    distractorArchetype: "DA-5",
+    distractorMisconceptions: {
+      A: "MIS-ORCH-04",
+      B: "MIS-HOOK-01",
+      D: "MIS-ESC-02",
+    },
+    primaryConceptId: "d1.workflows.structured_human_handoff",
+    secondaryConceptIds: ["d5.provenance.claim_source_mapping_preservation"],
+    taskStatementId: "1.4",
+    examDomain: "D1",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://www.anthropic.com/engineering/building-effective-agents",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-02",
+    correctOption: "D",
+    winningRationale:
+      'Under CCAR-F v1.2 canon, `tool_choice: "auto"` allows prose replies or skipped tools. Forcing `{"type": "tool", "name": "classify_packet"}` guarantees the required first step runs, while `"any"` forces tool invocation when choosing among multiple valid extraction schemas.',
+    distractorRationales: {
+      A: "Incorrect (DA-1): Keeping `auto` and adding uppercase prompt emphasis still leaves a non-zero chance of skipped classification or prose.",
+      B: 'Incorrect (DA-4): `"any"` forces Claude to pick *some* tool, not specifically `classify_packet`, so it can still jump straight to `extract_bol`.',
+      C: "Incorrect (DA-7): Regex-parsing free-form JSON throws away schema guarantees and structured extraction reliability.",
+      D: 'Correct: Forced named tool selection enforces mandatory step ordering, while `"any"` ensures structured extraction when document type is unknown.',
+    },
+    distractorArchetype: "DA-1",
+    distractorMisconceptions: {
+      A: "MIS-TOOL-06",
+      B: "MIS-TOOL-06",
+      C: "MIS-SCHEMA-01",
+    },
+    primaryConceptId: "d2.distribution.tool_choice_modes",
+    secondaryConceptIds: ["d4.schema.tool_choice_extraction_forcing"],
+    taskStatementId: "2.3",
+    examDomain: "D2",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-03",
+    correctOption: "B",
+    winningRationale:
+      "Tool descriptions and system prompts form the model's primary routing signal. Fixing overlapping generic contracts and deleting conflicting keyword triggers directly eliminates misrouting without deploying premature classifier infrastructure.",
+    distractorRationales: {
+      A: "Incorrect (DA-2): Building an extra NLP router adds operational overhead before repairing obvious description overlap and prompt conflicts.",
+      B: "Correct: Clear non-overlapping tool contracts, explicit boundaries, and clean system prompts resolve the 29% misroute directly at its source.",
+      C: "Incorrect (DA-7): Merging seven tools into a 35-parameter mega-tool degrades selection accuracy and complicates validation.",
+      D: "Incorrect (DA-6): Random retries over ambiguous tools burn cost and never cure systematic keyword conflicts.",
+    },
+    distractorArchetype: "DA-2",
+    distractorMisconceptions: {
+      A: "MIS-TOOL-01",
+      C: "MIS-TOOL-02",
+      D: "MIS-TOOL-02",
+    },
+    primaryConceptId: "d2.tools.overlap_elimination_splitting",
+    secondaryConceptIds: ["d2.tools.system_prompt_keyword_conflicts"],
+    taskStatementId: "2.1",
+    examDomain: "D2",
+    sourceRefs: [
+      "https://www.anthropic.com/engineering/writing-tools-for-agents",
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-04",
+    correctOption: "A",
+    winningRationale:
+      "When fields hide in inconsistent layouts—footnotes, inline text, or structured tables—2–4 targeted few-shot examples teach the model how to extract consistently across formats and generalize cleanly to unfamiliar templates.",
+    distractorRationales: {
+      A: "Correct: Diverse few-shot demonstrations anchor extraction behavior across footnotes, prose, and tables without brittle publisher-specific hardcoding.",
+      B: "Incorrect (DA-2): Publisher-specific regex catalogs break immediately whenever a journal updates formatting or a new publication appears.",
+      C: "Incorrect (DA-1): Vague exhortations to 'extract carefully' give zero concrete structural guidance on varied layouts.",
+      D: "Incorrect (DA-7): Requiring non-null values on absent or obscurely formatted fields drives fabrication instead of accuracy.",
+    },
+    distractorArchetype: "DA-1",
+    distractorMisconceptions: {
+      B: "MIS-TOOL-01",
+      C: "MIS-PROMPT-02",
+      D: "MIS-SCHEMA-02",
+    },
+    primaryConceptId: "d4.fewshot.varied_document_layout_generalization",
+    secondaryConceptIds: ["d4.fewshot.targeted_ambiguous_examples"],
+    taskStatementId: "4.2",
+    examDomain: "D4",
+    sourceRefs: [
+      "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/multishot-prompting",
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-05",
+    correctOption: "D",
+    winningRationale:
+      "JSON Schema enforcement eliminates syntactic errors, not semantic or arithmetic mistakes. Surfacing both `calculated_total` and `stated_total` alongside a `conflict_detected` boolean—plus deterministic code checks—flags swapped fields and mismatched sums reliably.",
+    distractorRationales: {
+      A: "Incorrect (DA-1): Schema validation checks types and structure only; regex parsing would regress syntax reliability without catching math errors.",
+      B: "Incorrect (DA-1): Asking Claude to double-check arithmetic in prose remains probabilistic and invisible to downstream validation.",
+      C: "Incorrect (DA-6): Dropping `line_items` hides discrepancies rather than validating billing accuracy.",
+      D: "Correct: Separating syntactic validation (schema) from semantic checks (dual total fields, `conflict_detected`, and code reconciliation) catches the 11% silent errors.",
+    },
+    distractorArchetype: "DA-1",
+    distractorMisconceptions: {
+      A: "MIS-SCHEMA-01",
+      B: "MIS-SCHEMA-01",
+      C: "MIS-ERR-01",
+    },
+    primaryConceptId: "d4.schema.syntax_vs_semantic_guarantee",
+    secondaryConceptIds: ["d4.validation.self_correction_conflict_fields"],
+    taskStatementId: "4.3",
+    examDomain: "D4",
+    sourceRefs: [
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-06",
+    correctOption: "B",
+    winningRationale:
+      "Making absent-prone attributes required non-null integers corners the model into fabricating plausible defaults (`0`, `90`) to satisfy the schema. Allowing `null` (or optional omission) lets the model represent genuinely missing clauses truthfully.",
+    distractorRationales: {
+      A: "Incorrect (DA-1): Keeping required non-null schema rules contradicts the prompt instruction and forces fabrication on sparse leases.",
+      B: "Correct: Nullable/optional fields align schema constraints with source reality so omitted clauses become honest `null` values.",
+      C: "Incorrect (DA-3): Sentinel values and guessed industry averages corrupt downstream analytics with fake lease obligations.",
+      D: "Incorrect (DA-6): Retrying when clauses do not exist in the source lease induces hallucinations instead of resolving missing facts.",
+    },
+    distractorArchetype: "DA-7",
+    distractorMisconceptions: {
+      A: "MIS-SCHEMA-02",
+      C: "MIS-SCHEMA-02",
+      D: "MIS-VALID-01",
+    },
+    primaryConceptId: "d4.schema.nullable_anti_fabrication",
+    secondaryConceptIds: ["d4.validation.retry_limits_absent_data"],
+    taskStatementId: "4.3",
+    examDomain: "D4",
+    sourceRefs: [
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+      "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-07",
+    correctOption: "C",
+    winningRationale:
+      'Rigid closed enums force mislabeling whenever contracts contain novel or ambiguous language. Adding `"unclear"` for ambiguity, `"other"` with a companion detail string for extensibility, and normalization rules keeps records typed and honest.',
+    distractorRationales: {
+      A: "Incorrect (DA-7): Replacing typed fields with raw prose paragraphs breaks downstream validation and analytics reliability.",
+      B: "Incorrect (DA-6): Dropping valid vendor agreements simply because they introduce a new rebate type loses real contract obligations.",
+      C: 'Correct: `"unclear"` plus `"other"` + `rebate_category_detail` preserves strict schema typing while cleanly capturing novel or ambiguous terms.',
+      D: "Incorrect (DA-4): `allowUnknownEnum` is a fabricated JSON Schema keyword that does not exist in JSON Schema validation.",
+    },
+    distractorArchetype: "DA-4",
+    distractorMisconceptions: {
+      A: "MIS-SCHEMA-01",
+      B: "MIS-SCHEMA-02",
+      D: "MIS-SCHEMA-02",
+    },
+    primaryConceptId: "d4.schema.extensible_ambiguity_enums",
+    secondaryConceptIds: ["d4.schema.nullable_anti_fabrication"],
+    taskStatementId: "4.3",
+    examDomain: "D4",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-08",
+    correctOption: "D",
+    winningRationale:
+      "Blind retries repeat the same extraction error because nothing tells the model what failed. Passing the original document, the prior invalid JSON, and specific field-level validation messages enables targeted self-correction on recoverable format bugs.",
+    distractorRationales: {
+      A: "Incorrect (DA-6): Turning off validation lets malformed dates and currency codes corrupt downstream systems silently.",
+      B: "Incorrect (DA-6): Repeating identical blind prompts burns cost without informing the model why its previous format failed.",
+      C: "Incorrect (DA-7): Omitting the source document and failed JSON leaves the model guessing values when rewriting invalid fields.",
+      D: "Correct: Retry-with-error-feedback gives the model all three inputs needed—source text, failed JSON, and exact validator errors—to correct formatting cleanly.",
+    },
+    distractorArchetype: "DA-6",
+    distractorMisconceptions: {
+      A: "MIS-SCHEMA-01",
+      B: "MIS-VALID-01",
+      C: "MIS-VALID-01",
+    },
+    primaryConceptId: "d4.validation.retry_with_error_feedback",
+    secondaryConceptIds: ["d4.schema.syntax_vs_semantic_guarantee"],
+    taskStatementId: "4.4",
+    examDomain: "D4",
+    sourceRefs: [
+      "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting",
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-09",
+    correctOption: "A",
+    winningRationale:
+      "Retry-with-error-feedback repairs formatting or calculation mistakes, not missing facts. When referenced data lives in an unprovided external attachment, further retries pressure the model to fabricate SKUs—halt retries and surface the missing source cleanly.",
+    distractorRationales: {
+      A: "Correct: Recognizing absent source data stops futile token burn and hallucination, flagging the missing attachment for human follow-up.",
+      B: "Incorrect (DA-6): Aggressive retry loops on absent data increase fabrication rather than creating missing documents.",
+      C: "Incorrect (DA-3): Borrowing SKUs from unrelated historical orders introduces fabricated financial line items.",
+      D: "Incorrect (DA-6): Marking an incomplete extraction verified hides a real missing-attachment exception.",
+    },
+    distractorArchetype: "DA-6",
+    distractorMisconceptions: {
+      B: "MIS-VALID-01",
+      C: "MIS-SCHEMA-02",
+      D: "MIS-ERR-01",
+    },
+    primaryConceptId: "d4.validation.retry_limits_absent_data",
+    secondaryConceptIds: ["d4.schema.nullable_anti_fabrication"],
+    taskStatementId: "4.4",
+    examDomain: "D4",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-10",
+    correctOption: "C",
+    winningRationale:
+      "Message Batches carries a 24-hour maximum window with no latency SLA. Running a single daily batch leaves no room for targeted retries inside a 30-hour SLA, whereas rolling 4–6 hour batches preserve comfortable retry headroom.",
+    distractorRationales: {
+      A: "Incorrect (DA-7): Assuming a 2-hour batch completion relies on typical speed instead of the documented 24-hour upper bound.",
+      B: "Incorrect (DA-7): Weekly submission instantly violates a 30-hour SLA.",
+      C: "Correct: Submitting every 4–6 hours budgets for the 24-hour processing window plus targeted retry turnaround inside 30 hours.",
+      D: "Incorrect (DA-2): Failing to size cadence throws away 50% async batch savings unnecessarily when non-blocking SLAs fit well.",
+    },
+    distractorArchetype: "DA-7",
+    distractorMisconceptions: {
+      A: "MIS-BATCH-02",
+      B: "MIS-BATCH-01",
+      D: "MIS-BATCH-02",
+    },
+    primaryConceptId: "d4.batch.sla_submission_cadence",
+    secondaryConceptIds: ["d4.batch.sync_vs_batch_latency_fit"],
+    taskStatementId: "4.5",
+    examDomain: "D4",
+    sourceRefs: [
+      "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-11",
+    correctOption: "B",
+    winningRationale:
+      "Batch `.jsonl` rows arrive in arbitrary order, so pairing outputs strictly by `custom_id` is mandatory. Testing prompts synchronously on a small sample first avoids expensive full-batch iteration, and retrying only the 37 failed `custom_id`s (after chunking) saves cost and time.",
+    distractorRationales: {
+      A: "Incorrect (DA-7): Line-index matching scrambles records on unordered output, and resubmitting all 10,000 PDFs wastes money on already-succeeded items.",
+      B: "Correct: Small sync refinement + `custom_id` correlation + selective retry of modified failed items is the canonical Message Batches pipeline.",
+      C: "Incorrect (DA-6): Silently dropping 37 failed archival filings causes incomplete compliance records.",
+      D: "Incorrect (DA-7): Iterating on prompts via 10,000-document batches multiplies latency and cost unnecessarily.",
+    },
+    distractorArchetype: "DA-7",
+    distractorMisconceptions: {
+      A: "MIS-BATCH-02",
+      C: "MIS-ERR-01",
+      D: "MIS-BATCH-02",
+    },
+    primaryConceptId: "d4.batch.custom_id_correlation_selective_retry",
+    secondaryConceptIds: ["d4.batch.pre_batch_sync_sample_refinement"],
+    taskStatementId: "4.5",
+    examDomain: "D4",
+    sourceRefs: [
+      "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+      "https://platform.claude.com/docs/en/api/http/messages/batches?version=2026-10-21",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-12",
+    correctOption: "D",
+    winningRationale:
+      "Aggregate accuracy hides severe tail weaknesses whenever easy document types dominate volume. Segmenting exact-match accuracy by document type and field reveals handwritten `damage_amount` at 71.2%, keeping reviewers focused where error risk actually lives.",
+    distractorRationales: {
+      A: "Incorrect (DA-3): Trusting the 96.4% aggregate proxy exposes damage claims to nearly 29% extraction errors.",
+      B: "Incorrect (DA-7): Refusing to automate even 99.1%-accurate typed invoices wastes limited QA bandwidth.",
+      C: "Incorrect (DA-6): Hiding difficult segments from evaluation metrics manipulates dashboards while leaving production errors untouched.",
+      D: "Correct: Segment-level evaluation automates mature fields safely while preserving human QA on low-accuracy handwritten slips.",
+    },
+    distractorArchetype: "DA-3",
+    distractorMisconceptions: {
+      A: "MIS-CAL-01",
+      B: "MIS-CAL-01",
+      C: "MIS-CAL-01",
+    },
+    primaryConceptId: "d5.calibration.segmented_accuracy_validation",
+    secondaryConceptIds: ["d5.calibration.labeled_threshold_routing"],
+    taskStatementId: "5.5",
+    examDomain: "D5",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-13",
+    correctOption: "A",
+    winningRationale:
+      "Raw self-reported scores like `8/10` are uncalibrated proxies that frequently overestimate correctness. Field-level confidence thresholds must be calibrated against a labeled validation set, routing low-confidence or conflicting extractions to human review.",
+    distractorRationales: {
+      A: "Correct: Labeled validation calibration turns field-level confidence into reliable precision/recall routing thresholds.",
+      B: "Incorrect (DA-3): Raising an arbitrary uncalibrated cutoff still lacks empirical error-rate guarantees across invoice fields.",
+      C: "Incorrect (DA-3): Vendor memo sentiment has zero causal link to tax-code or vendor-matching accuracy.",
+      D: "Incorrect (DA-7): Repeating an uncalibrated self-rating three times measures consistency, not real-world correctness.",
+    },
+    distractorArchetype: "DA-3",
+    distractorMisconceptions: {
+      B: "MIS-CAL-01",
+      C: "MIS-ESC-01",
+      D: "MIS-CAL-01",
+    },
+    primaryConceptId: "d5.calibration.labeled_threshold_routing",
+    secondaryConceptIds: ["d5.calibration.segmented_accuracy_validation"],
+    taskStatementId: "5.5",
+    examDomain: "D5",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-14",
+    correctOption: "C",
+    winningRationale:
+      "Reviewing only low-confidence items creates a blind spot whenever upstream layout changes produce confident wrong extractions. Stratified random sampling of high-confidence automated outputs measures live error rates and surfaces novel drift promptly.",
+    distractorRationales: {
+      A: "Incorrect (DA-6): Assuming external vendors always announce template tweaks leaves production tax records exposed to silent drift.",
+      B: "Incorrect (DA-3): Valid JSON syntax remains 100% even when values are pulled from the wrong box on a shifted layout.",
+      C: "Correct: Stratified random audit sampling on high-confidence outputs provides continuous ground-truth visibility into silent drift.",
+      D: "Incorrect (DA-7): Doubling review on low-confidence items does nothing to detect errors escaping through the high-confidence lane.",
+    },
+    distractorArchetype: "DA-3",
+    distractorMisconceptions: {
+      A: "MIS-CAL-01",
+      B: "MIS-SCHEMA-01",
+      D: "MIS-CAL-01",
+    },
+    primaryConceptId: "d5.calibration.stratified_random_audit_sampling",
+    secondaryConceptIds: ["d5.calibration.segmented_accuracy_validation"],
+    taskStatementId: "5.5",
+    examDomain: "D5",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s6-15",
+    correctOption: "B",
+    winningRationale:
+      "Dropping publication dates and source excerpts turns an explainable restatement into an opaque silent pick. Preserving structured claim-source-date mappings, separating established vs. contested/temporal values, and rendering financials as structured tables maintains full provenance.",
+    distractorRationales: {
+      A: "Incorrect (DA-6): Selecting by prompt position without dates or citations hides both the restatement context and source attribution.",
+      B: "Correct: Structured provenance with publication dates, explicit conflict annotation, and tabular financial rendering preserves analytical integrity.",
+      C: "Incorrect (DA-3): Averaging a preliminary release with an audited restatement fabricates a number supported by neither source.",
+      D: "Incorrect (DA-6): Discarding credible financial filings whenever restatements exist throws away authoritative earnings data.",
+    },
+    distractorArchetype: "DA-6",
+    distractorMisconceptions: {
+      A: "MIS-PROV-01",
+      C: "MIS-PROV-01",
+      D: "MIS-ERR-01",
+    },
+    primaryConceptId: "d5.provenance.claim_source_mapping_preservation",
+    secondaryConceptIds: [
+      "d5.provenance.temporal_conflict_annotation",
+      "d5.provenance.format_matched_synthesis_rendering",
+    ],
+    taskStatementId: "5.6",
+    examDomain: "D5",
+    sourceRefs: [
+      "https://platform.claude.com/docs/en/build-with-claude/citations",
+      "https://www.anthropic.com/engineering/multi-agent-research-system",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+];

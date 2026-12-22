@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { type FullCurriculumDataset, loadFullCurriculum } from "@/curriculum/keys-loader";
-import { CONCEPT_IDS, MISCONCEPTION_IDS } from "@/curriculum/registries";
+import { CONCEPT_IDS, EXAM_SCENARIOS, MISCONCEPTION_IDS } from "@/curriculum/registries";
 import { createDbClient, type DbClient } from "@/db/client";
 import { assessmentItems, concepts, lessons, misconceptions, topics } from "@/db/schema/curriculum";
 import { syncCurriculumToDatabase } from "@/db/sync/curriculum-sync";
@@ -30,23 +30,27 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     await pg18?.stop();
   });
 
-  it("idempotently upserts 6 Topics, Lesson 1.1, 105 Concepts, 50 Misconceptions, and 4 verified Test items with read-only intercept_app access", async () => {
+  it("idempotently upserts 6 Topics, verified Lessons, Concepts, Misconceptions, and all Assessment Items (including S4-S6 drills) with read-only intercept_app access", async () => {
+    const expectedItemCount = baseDataset.items.length;
+    const expectedLessonCount = baseDataset.lessons.length;
+
     const first = await syncCurriculumToDatabase(adminClient.db, baseDataset);
     expect(first.topics.upserted).toBe(6);
-    expect(first.lessons.upserted).toBe(1);
+    expect(first.lessons.upserted).toBe(expectedLessonCount);
     expect(first.concepts.upserted).toBe(CONCEPT_IDS.length);
     expect(first.misconceptions.upserted).toBe(MISCONCEPTION_IDS.length);
-    expect(first.assessmentItems.upserted).toBe(4);
+    expect(first.assessmentItems.upserted).toBe(expectedItemCount);
+    expect(expectedItemCount).toBeGreaterThanOrEqual(49);
     expect(first.assessmentItems.retired).toBe(0);
 
     // Second run is strictly idempotent with 0 new changes and 0 retirements
     const second = await syncCurriculumToDatabase(adminClient.db, baseDataset);
     expect(second.topics.upserted).toBe(0);
     expect(second.topics.unchanged).toBe(6);
-    expect(second.lessons.unchanged).toBe(1);
+    expect(second.lessons.unchanged).toBe(expectedLessonCount);
     expect(second.concepts.unchanged).toBe(CONCEPT_IDS.length);
     expect(second.misconceptions.unchanged).toBe(MISCONCEPTION_IDS.length);
-    expect(second.assessmentItems.unchanged).toBe(4);
+    expect(second.assessmentItems.unchanged).toBe(expectedItemCount);
     expect(second.assessmentItems.retired).toBe(0);
 
     // Verify intercept_app can SELECT all 5 curriculum tables, and CANNOT DELETE/UPDATE them
@@ -57,12 +61,21 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     const appItems = await appClient.db.select().from(assessmentItems);
 
     expect(appTopics).toHaveLength(6);
-    expect(appLessons).toHaveLength(1);
-    expect(appLessons[0]?.lessonId).toBe("lesson-1-1");
-    expect(appLessons[0]?.status).toBe("verified");
+    expect(appLessons).toHaveLength(expectedLessonCount);
+    const lesson11 = appLessons.find((l) => l.lessonId === "lesson-1-1");
+    expect(lesson11?.status).toBe("verified");
     expect(appConcepts).toHaveLength(CONCEPT_IDS.length);
     expect(appMis).toHaveLength(MISCONCEPTION_IDS.length);
-    expect(appItems).toHaveLength(4);
+    expect(appItems).toHaveLength(expectedItemCount);
+
+    // Confirm all 45 S4-S6 drill items (15 each) synced cleanly by canonical scenario slug
+    const targetSlugs = [EXAM_SCENARIOS.S4.slug, EXAM_SCENARIOS.S5.slug, EXAM_SCENARIOS.S6.slug];
+    for (const slug of targetSlugs) {
+      const scenarioDrills = appItems.filter(
+        (item) => item.pool === "drill" && item.examScenario === slug,
+      );
+      expect(scenarioDrills).toHaveLength(15);
+    }
 
     // Confirm zero answer-key columns exist in Postgres assessment_items schema
     const colResult = await adminClient.pool.query<{ column_name: string }>(
@@ -122,8 +135,12 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
       };
       const item2MinorFix = { ...item2, contentVersion: 2 };
 
-      const updatedItems = [item1Retired, item1V2, item2MinorFix, item3];
-      const updatedKeys = [key1, key1V2, key2, key3];
+      const otherItems = baseDataset.items.filter((i) => i.lessonId !== "lesson-1-1");
+      const otherKeys = baseDataset.keys.filter((k) =>
+        otherItems.some((item) => item.itemId === k.itemId),
+      );
+      const updatedItems = [item1Retired, item1V2, item2MinorFix, item3, ...otherItems];
+      const updatedKeys = [key1, key1V2, key2, key3, ...otherKeys];
 
       const updatedDataset: FullCurriculumDataset = {
         ...baseDataset,
@@ -138,8 +155,8 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
       const rows = await adminClient.db.select().from(assessmentItems);
       const byId = new Map(rows.map((r) => [r.itemId, r]));
 
-      // All 5 rows exist (4 original + 1 new v2; ZERO deleted!)
-      expect(rows).toHaveLength(5);
+      // All original rows plus new v2 exist (ZERO deleted!)
+      expect(rows).toHaveLength(baseDataset.items.length + 1);
       expect(byId.get("item-test-1-1-01")?.status).toBe("retired");
       expect(byId.get("item-test-1-1-01-v2")?.status).toBe("verified");
       expect(byId.get("item-test-1-1-01-v2")?.supersedesId).toBe("item-test-1-1-01");

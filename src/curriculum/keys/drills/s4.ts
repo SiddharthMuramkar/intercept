@@ -1,0 +1,415 @@
+import "server-only";
+import type { AssessmentItemKey } from "@/curriculum/schema";
+
+export const itemKeys: readonly AssessmentItemKey[] = [
+  {
+    itemId: "item-drill-s4-01",
+    correctOption: "B",
+    winningRationale:
+      "Unfamiliar legacy monoliths rarely fail along a predetermined path. An adaptive agentic loop discovers modules incrementally—following callers, imports, and errors uncovered at each turn—rather than forcing every incident through the same rigid sequence.",
+    distractorRationales: {
+      A: "Incorrect (DA-2): Training a custom ML ticket router adds heavy infrastructure while still trapping incidents inside hardcoded directory lists whenever novel bugs cross boundaries.",
+      B: "Correct: Dynamic decomposition lets Claude adapt its investigation plan from concrete tool findings instead of scanning unrelated files or missing the real defect.",
+      C: "Incorrect (DA-7): Expanding a static chain from five to eight files bloats context with irrelevant code and still fails whenever a fault lives outside the list.",
+      D: "Incorrect (DA-1): Instructing the model to guess an unread module invites hallucinated root causes rather than gathering actual evidence.",
+    },
+    distractorArchetype: "DA-2",
+    distractorMisconceptions: {
+      A: "MIS-TOOL-01",
+      C: "MIS-DECOMP-01",
+      D: "MIS-LOOP-01",
+    },
+    primaryConceptId: "d1.decomposition.adaptive_open_investigation",
+    secondaryConceptIds: ["d1.loop.dynamic_tool_selection"],
+    taskStatementId: "1.6",
+    examDomain: "D1",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://www.anthropic.com/engineering/building-effective-agents",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-02",
+    correctOption: "D",
+    winningRationale:
+      "Saved Claude Code sessions retain prior tool reads as historical snapshots. After external pulls modify files on disk, naming the exact changed paths inside the resumed session triggers targeted re-analysis while keeping Tuesday's context intact.",
+    distractorRationales: {
+      A: "Incorrect (DA-4): `--reload-git-diff` is a fabricated CLI flag that does not exist in Claude Code.",
+      B: "Incorrect (DA-7): Resuming does not automatically invalidate or re-read every previously inspected file on disk; Claude can reason from stale snapshots unless informed.",
+      C: "Incorrect (DA-7): Throwing away a valid named session wastes prior design decisions when only two files changed externally.",
+      D: "Correct: Resuming by name preserves continuity while telling Claude exactly which files changed ensures fresh reads before further edits.",
+    },
+    distractorArchetype: "DA-4",
+    distractorMisconceptions: {
+      A: "MIS-CC-03",
+      B: "MIS-SESS-01",
+      C: "MIS-SESS-01",
+    },
+    primaryConceptId: "d1.sessions.named_session_resumption",
+    secondaryConceptIds: ["d1.sessions.modified_file_targeted_reanalysis"],
+    taskStatementId: "1.7",
+    examDomain: "D1",
+    sourceRefs: [
+      "https://code.claude.com/docs/en/agent-sdk/sessions",
+      "https://code.claude.com/docs/en/cli-reference",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-03",
+    correctOption: "A",
+    winningRationale:
+      "Divergent architectural comparisons benefit from forking a shared conversation baseline so neither exploration pollutes the other. Because `fork_session` only branches transcript history—not the working directory—engineers must coordinate disk changes separately (for example with Git).",
+    distractorRationales: {
+      A: "Correct: Conversation state splits cleanly from the shared baseline, while filesystem edits remain shared and must be isolated manually if both forks modify files.",
+      B: "Incorrect (DA-4): `fork_session` does not snapshot or revert filesystem state automatically when switching between forked conversations.",
+      C: "Incorrect (DA-4): Creating Git branches or replaying historical shell commands is not performed by `fork_session`.",
+      D: "Incorrect (DA-5): Forking specifically preserves the pre-fork discovery context so engineers do not have to re-run exploration from scratch.",
+    },
+    distractorArchetype: "DA-4",
+    distractorMisconceptions: {
+      B: "MIS-SESS-02",
+      C: "MIS-SESS-02",
+      D: "MIS-SESS-01",
+    },
+    primaryConceptId: "d1.sessions.fork_session_branching",
+    secondaryConceptIds: ["d1.sessions.named_session_resumption"],
+    taskStatementId: "1.7",
+    examDomain: "D1",
+    sourceRefs: [
+      "https://code.claude.com/docs/en/agent-sdk/sessions",
+      "https://code.claude.com/docs/en/agent-sdk/session-storage",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-04",
+    correctOption: "C",
+    winningRationale:
+      'Under CCAR-F v1.2, a coordinator must list `"Task"` in `allowedTools` to delegate to `AgentDefinition` subagents. Crucially, `allowedTools` merely auto-approves listed entries—it does not deny unlisted ones, so hard tool restrictions belong in `disallowedTools` or `AgentDefinition.tools`.',
+    distractorRationales: {
+      A: 'Incorrect (DA-5): Blaming subagent prompts misses the coordinator configuration defect: without `"Task"` in coordinator `allowedTools`, delegation never fires.',
+      B: "Incorrect (DA-5): Giving `Bash` to a specialized test-runner subagent does not disable coordinator spawning and keeps coordinator permissions narrower.",
+      C: 'Correct: Adding `"Task"` enables spawning, while distinguishing auto-approval (`allowedTools`) from hard restriction (`disallowedTools` / `AgentDefinition.tools`) prevents accidental over-permissioning.',
+      D: "Incorrect (DA-7): Collapsing specialized subagents into one overloaded prompt discards context isolation and role-scoped toolsets.",
+    },
+    distractorArchetype: "DA-5",
+    distractorMisconceptions: {
+      A: "MIS-ORCH-04",
+      B: "MIS-ORCH-03",
+      D: "MIS-TOOL-05",
+    },
+    primaryConceptId: "d1.subagents.task_tool_spawning",
+    secondaryConceptIds: ["d2.distribution.role_scoped_toolsets"],
+    taskStatementId: "1.3",
+    examDomain: "D1",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://code.claude.com/docs/en/agent-sdk/subagents",
+      "https://code.claude.com/docs/en/agent-sdk/permissions",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-05",
+    correctOption: "A",
+    winningRationale:
+      "Mandatory file-immutability rules cannot rely on probabilistic prompt compliance. Intercepting `Write` and `Edit` inside `PreToolUse` runs deterministically before the filesystem is touched, blocking disallowed paths every single time.",
+    distractorRationales: {
+      A: "Correct: `PreToolUse` executes prior to the side effect and reliably rejects writes targeting immutable generated or migration directories.",
+      B: "Incorrect (DA-1): Self-attestation checklists in prompts still fail non-deterministically whenever long edits dilute attention.",
+      C: "Incorrect (DA-5): `PostToolUse` runs after the file has already been overwritten, making it suitable for output normalization rather than preventing side effects.",
+      D: "Incorrect (DA-7): Stripping write access globally disables the coding agent's core value instead of enforcing a targeted path boundary.",
+    },
+    distractorArchetype: "DA-1",
+    distractorMisconceptions: {
+      B: "MIS-HOOK-01",
+      C: "MIS-HOOK-03",
+      D: "MIS-TOOL-05",
+    },
+    primaryConceptId: "d1.hooks.pre_tool_policy_interception",
+    secondaryConceptIds: ["d1.hooks.deterministic_vs_probabilistic_enforcement"],
+    taskStatementId: "1.5",
+    examDomain: "D1",
+    sourceRefs: [
+      "https://code.claude.com/docs/en/agent-sdk/hooks",
+      "https://code.claude.com/docs/en/hooks",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-06",
+    correctOption: "C",
+    winningRationale:
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal MCP env-var expansion syntax in rationale
+      'Shared team MCP servers belong in version-controlled `.mcp.json` at the repo root with `${VAR}` environment expansion (never plaintext secrets) and an explicit transport `type` field (`"http"`). Personal local servers belong in `~/.claude.json` so teammates never inherit broken laptop paths.',
+    distractorRationales: {
+      A: "Incorrect (DA-4): `~/.claude.json` is personal and unversioned, and distributing plaintext bearer tokens via scripts creates secret exposure and drift.",
+      B: "Incorrect (DA-4): `CLAUDE.md` and `.claude/rules/` store prompt guidance, not MCP server connection definitions or secrets.",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal MCP env-var expansion syntax in rationale
+      C: 'Correct: `.mcp.json` shares the team server safely with `${RUNBOOK_TOKEN}` and explicit `"type": "http"`, while `~/.claude.json` isolates personal servers.',
+      D: "Incorrect (DA-4): `.claude/mcp-shared.json` is not the standard project MCP config filename, omitting `type` causes URL-based entries to fail parsing as stdio, and personal paths do not belong in Git.",
+    },
+    distractorArchetype: "DA-4",
+    distractorMisconceptions: {
+      A: "MIS-MCP-01",
+      B: "MIS-CC-01",
+      D: "MIS-MCP-01",
+    },
+    primaryConceptId: "d2.mcp.config_scoping_env_expansion",
+    secondaryConceptIds: ["d2.mcp.server_selection_discoverability"],
+    taskStatementId: "2.4",
+    examDomain: "D2",
+    sourceRefs: [
+      "https://code.claude.com/docs/en/mcp",
+      "https://code.claude.com/docs/en/agent-sdk/mcp",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-07",
+    correctOption: "B",
+    winningRationale:
+      "Standard SaaS platforms like Jira are best handled by maintained community MCP servers rather than reinvented wrappers. Exposing read-only catalogs—such as OpenAPI specs and decision logs—as MCP resources gives Claude structured browsable context without wasteful exploratory tool calls.",
+    distractorRationales: {
+      A: "Incorrect (DA-2): Rebuilding a custom Jira server adds maintenance burden, and stuffing 60 OpenAPI specs into root `CLAUDE.md` permanently consumes startup context.",
+      B: "Correct: Community servers handle standard integrations reliably, while MCP resources expose large read-only reference catalogs on demand.",
+      C: "Incorrect (DA-7): An unconstrained raw HTTP GET tool bypasses domain modeling and forces fragile URL discovery.",
+      D: "Incorrect (DA-2): Training a custom adapter and dumping every Jira ticket into the system prompt over-engineers and floods context.",
+    },
+    distractorArchetype: "DA-2",
+    distractorMisconceptions: {
+      A: "MIS-MCP-02",
+      C: "MIS-TOOL-05",
+      D: "MIS-TOOL-01",
+    },
+    primaryConceptId: "d2.mcp.resources_for_content_catalogs",
+    secondaryConceptIds: ["d2.mcp.server_selection_discoverability"],
+    taskStatementId: "2.4",
+    examDomain: "D2",
+    sourceRefs: [
+      "https://modelcontextprotocol.io/specification/2026-07-28/server/resources",
+      "https://code.claude.com/docs/en/mcp",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-08",
+    correctOption: "D",
+    winningRationale:
+      "When an MCP tool's description is terse and its parameter name opaque (`q`), Claude defaults to familiar built-ins like `Grep`. Rich descriptions detailing accepted inputs, output fields, examples, and comparative routing guidance are the highest-leverage first fix.",
+    distractorRationales: {
+      A: "Incorrect (DA-7): Removing `Grep` breaks legitimate source-code searches across the repository just to compensate for a weak tool description.",
+      B: "Incorrect (DA-2): Standing up a keyword classifier router adds unnecessary complexity before fixing the missing routing signal in the tool schema.",
+      C: "Incorrect (DA-7): Merging distinct capabilities into a vague catch-all tool degrades tool selection further instead of clarifying boundaries.",
+      D: "Correct: Specific descriptions, examples, and descriptive parameter names give the model clear evidence of when `service_owners` beats `Grep`.",
+    },
+    distractorArchetype: "DA-7",
+    distractorMisconceptions: {
+      A: "MIS-MCP-03",
+      B: "MIS-TOOL-01",
+      C: "MIS-TOOL-02",
+    },
+    primaryConceptId: "d2.mcp.server_selection_discoverability",
+    secondaryConceptIds: ["d2.tools.rich_tool_descriptions"],
+    taskStatementId: "2.4",
+    examDomain: "D2",
+    sourceRefs: [
+      "https://www.anthropic.com/engineering/writing-tools-for-agents",
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-09",
+    correctOption: "B",
+    winningRationale:
+      "Built-in tools have complementary contracts: `Glob` matches file paths, `Grep` searches file contents, and `Edit` requires a unique text anchor. Expanding the anchor—or cleanly falling back to `Read` + `Write`—prevents futile retry loops.",
+    distractorRationales: {
+      A: "Incorrect (DA-7): Using `Grep` for filename globs and blindly retrying identical non-unique `Edit` anchors wastes turns without changing the outcome.",
+      B: "Correct: Matching each tool to its purpose (`Glob` for paths, `Grep` for callers, unique `Edit` anchors with `Read` + `Write` fallback) resolves all three log failures.",
+      C: "Incorrect (DA-7): Dumping all 26 files via `cat` bloats context with irrelevant source and risks fragile `sed` edits.",
+      D: "Incorrect (DA-7): Rewriting full files from memory risks silent regressions and discards targeted diff safety.",
+    },
+    distractorArchetype: "DA-7",
+    distractorMisconceptions: {
+      A: "MIS-BUILTIN-01",
+      C: "MIS-MCP-03",
+      D: "MIS-BUILTIN-01",
+    },
+    primaryConceptId: "d2.builtins.grep_vs_glob_discovery",
+    secondaryConceptIds: ["d2.builtins.edit_anchor_and_write_fallback"],
+    taskStatementId: "2.5",
+    examDomain: "D2",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://code.claude.com/docs/en/large-codebases",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-10",
+    correctOption: "C",
+    winningRationale:
+      "`@import` directives organize `CLAUDE.md` into readable modules, yet Claude Code still expands imported files eagerly at session startup. Conditional token reduction requires `.claude/rules/*.md` with `paths:` glob arrays, verified via `/memory`.",
+    distractorRationales: {
+      A: "Incorrect (DA-5): `@import` does not defer loading until matching files are touched; startup context still includes the expanded content.",
+      B: "Incorrect (DA-5): User-level `~/.claude/CLAUDE.md` is personal and unshared—team standards belong in version control.",
+      C: "Correct: Separating organizational modularity (`@import`) from conditional loading (`.claude/rules/` + `paths:`) and auditing with `/memory` actually reduces startup bloat.",
+      D: "Incorrect (DA-7): Keeping 1,400 lines in root `CLAUDE.md` guarantees irrelevant stack conventions occupy context on every single task.",
+    },
+    distractorArchetype: "DA-7",
+    distractorMisconceptions: {
+      A: "MIS-CC-06",
+      B: "MIS-CC-01",
+      D: "MIS-CC-05",
+    },
+    primaryConceptId: "d3.config.modular_imports_and_rules",
+    secondaryConceptIds: ["d3.rules.conditional_context_efficiency"],
+    taskStatementId: "3.1",
+    examDomain: "D3",
+    sourceRefs: [
+      "https://code.claude.com/docs/en/memory",
+      "https://code.claude.com/docs/en/context-window",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-11",
+    correctOption: "A",
+    winningRationale:
+      "CCAR-F v1.2 distinguishes three configuration layers: `CLAUDE.md` expresses preferences and conventions, settings permission `deny` rules enforce hard prohibitions, and hooks execute mandatory actions unconditionally after or before tool calls.",
+    distractorRationales: {
+      A: "Correct: Each requirement lands in the mechanism matching its enforcement guarantee—guidance in `CLAUDE.md`, hard blocks in permission `deny` rules, and guaranteed checks in hooks.",
+      B: "Incorrect (DA-1): Uppercase wording in `CLAUDE.md` remains probabilistic guidance and cannot guarantee security blocks or formatting checks.",
+      C: "Incorrect (DA-5): Swapping the mechanisms puts hard prohibitions in advisory text and mandatory formatting in conditional markdown.",
+      D: "Incorrect (DA-1): A manual slash command relies on engineers remembering to invoke it rather than enforcing checks automatically.",
+    },
+    distractorArchetype: "DA-1",
+    distractorMisconceptions: {
+      B: "MIS-CC-02",
+      C: "MIS-CC-02",
+      D: "MIS-CC-02",
+    },
+    primaryConceptId: "d3.config.settings_permission_rules",
+    secondaryConceptIds: ["d3.config.enforcement_triad_selection"],
+    taskStatementId: "3.1",
+    examDomain: "D3",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://code.claude.com/docs/en/permissions",
+      "https://code.claude.com/docs/en/hooks-guide",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-12",
+    correctOption: "B",
+    winningRationale:
+      "On-demand team workflows live in version-controlled `.claude/skills/<name>/SKILL.md`. Setting `context: fork` isolates verbose traversal from the main conversation, while `allowed-tools` enforces read-only scope and `argument-hint` clarifies usage.",
+    distractorRationales: {
+      A: "Incorrect (DA-5): Files under `~/.claude/` are strictly personal and never reach teammates through Git.",
+      B: "Correct: Project `.claude/skills/audit-lineage/SKILL.md` with `context: fork`, scoped `allowed-tools`, and `argument-hint` shares the workflow safely without main-context bloat.",
+      C: "Incorrect (DA-4): `.claude/config.json` and `sharedWorkflows` are fabricated configuration artifacts.",
+      D: "Incorrect (DA-7): Placing a 200-model workflow inside always-loaded `CLAUDE.md` wastes tokens during unrelated edits.",
+    },
+    distractorArchetype: "DA-4",
+    distractorMisconceptions: {
+      A: "MIS-CC-03",
+      C: "MIS-CC-03",
+      D: "MIS-CC-04",
+    },
+    primaryConceptId: "d3.skills.command_and_skill_scoping",
+    secondaryConceptIds: ["d3.skills.frontmatter_isolation_controls"],
+    taskStatementId: "3.2",
+    examDomain: "D3",
+    sourceRefs: [
+      "https://code.claude.com/docs/en/skills",
+      "https://code.claude.com/docs/en/commands",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-13",
+    correctOption: "D",
+    winningRationale:
+      "Plan Mode shines when a change spans many packages and requires choosing among competing architectural approaches—especially when verbose reading is delegated to an `Explore` subagent. Direct Execution stays faster and cleaner for pinpoint single-file fixes backed by a clear stack trace.",
+    distractorRationales: {
+      A: "Incorrect (DA-7): Diving straight into 19 packages without planning risks inconsistent error-handling contracts and wasted rework.",
+      B: "Incorrect (DA-7): Heavy multi-subagent planning slows down trivial single-file fixes whose root cause is already localized.",
+      C: "Incorrect (DA-5): The recommendation is inverted—multi-package architectural migrations need Plan Mode, while scoped bugs fit Direct Execution.",
+      D: "Correct: Pairing Plan Mode + `Explore` for Task X and Direct Execution for Task Y matches effort and context isolation to task ambiguity.",
+    },
+    distractorArchetype: "DA-7",
+    distractorMisconceptions: {
+      A: "MIS-CC-07",
+      B: "MIS-CC-07",
+      C: "MIS-CC-07",
+    },
+    primaryConceptId: "d3.workflows.explore_subagent_isolation",
+    secondaryConceptIds: ["d3.workflows.plan_mode_complex_changes"],
+    taskStatementId: "3.4",
+    examDomain: "D3",
+    sourceRefs: [
+      "https://code.claude.com/docs/en/permission-modes",
+      "https://code.claude.com/docs/en/sub-agents",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-14",
+    correctOption: "C",
+    winningRationale:
+      "Extended single-session exploration causes context degradation where the model falls back to generic guesses instead of verified classes. Durable scratchpad notes, phase summaries, subagent isolation, `/compact`, and crash-recovery manifests preserve factual grounding across interruptions.",
+    distractorRationales: {
+      A: "Incorrect (DA-1): Extending the same degraded transcript with cautionary prompt reminders cannot restore faded factual specificity.",
+      B: "Incorrect (DA-6): Wiping all discoveries blindly on an arbitrary turn limit forces repetitive re-exploration and loses confirmed module maps.",
+      C: "Correct: Externalizing verified findings into scratchpads, phase summaries, and recovery manifests keeps active context crisp and resumable.",
+      D: "Incorrect (DA-7): Dumping 14 raw modules into one unorganized prompt worsens attention dilution rather than structuring phases.",
+    },
+    distractorArchetype: "DA-7",
+    distractorMisconceptions: {
+      A: "MIS-EXPLORE-01",
+      B: "MIS-SESS-01",
+      D: "MIS-EXPLORE-01",
+    },
+    primaryConceptId: "d5.exploration.scratchpad_and_phase_summaries",
+    secondaryConceptIds: ["d5.exploration.crash_recovery_manifests"],
+    taskStatementId: "5.4",
+    examDomain: "D5",
+    sourceRefs: [
+      "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+      "https://code.claude.com/docs/en/large-codebases",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+  {
+    itemId: "item-drill-s4-15",
+    correctOption: "A",
+    winningRationale:
+      "Tool schemas, stale diffs, and raw CI logs all compete for finite attention and budget. The v1.2 Task 5.1 approach combines sliding windows over older history and retrieved results, aggressive trimming of verbose payloads, and tighter tool-definition scoping so the active failing function stays prominent.",
+    distractorRationales: {
+      A: "Correct: Bounding history with sliding windows, stripping ANSI/passing log noise, and loading only relevant tool definitions frees room for the active debugging task.",
+      B: "Incorrect (DA-7): Leaving 42 schemas and 12 raw diffs intact while vaguely summarizing risks losing exact line numbers and still starves the active edit.",
+      C: "Incorrect (DA-7): Burying active code in the middle triggers lost-in-the-middle omission instead of highlighting critical inputs.",
+      D: "Incorrect (DA-1): Asking Claude to ignore bloated payloads still forces the model to ingest and attend over all noise every turn.",
+    },
+    distractorArchetype: "DA-7",
+    distractorMisconceptions: {
+      B: "MIS-CTX-02",
+      C: "MIS-CTX-02",
+      D: "MIS-CTX-02",
+    },
+    primaryConceptId: "d5.context.sliding_windows_and_tool_overhead",
+    secondaryConceptIds: ["d5.context.tool_output_trimming_and_summaries"],
+    taskStatementId: "5.1",
+    examDomain: "D5",
+    sourceRefs: [
+      "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+      "https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context",
+      "https://platform.claude.com/docs/en/build-with-claude/context-windows",
+    ],
+    verifiedAt: "2026-12-22",
+  },
+];

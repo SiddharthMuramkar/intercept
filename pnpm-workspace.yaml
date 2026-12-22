@@ -1,0 +1,15 @@
+autoInstallPeers: false
+strictPeerDependencies: true
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@shikijs/core@4.7.0'
+  - '@shikijs/engine-javascript@4.7.0'
+  - '@shikijs/engine-oniguruma@4.7.0'
+  - '@shikijs/langs@4.7.0'
+  - '@shikijs/primitive@4.7.0'
+  - '@shikijs/themes@4.7.0'
+  - '@shikijs/types@4.7.0'
+  - react-resizable-panels@4.27.7
+  - shiki@4.7.0
+  - vite@8.4.5

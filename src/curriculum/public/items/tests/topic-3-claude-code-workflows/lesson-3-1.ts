@@ -39,7 +39,7 @@ export const publicItems: readonly AssessmentItemPublic[] = [
       A: "@import automatically lazy-loads referenced docs only when a file mentions them; the extra tokens come from Markdown headings instead.",
       B: "Split the five style guides into nested @import chains six levels deep so Claude skips parsing files past the first hop at startup.",
       C: "Rename each guide to .md.ignore so Claude fetches it on demand via grep rather than reading it during session initialization.",
-      D: "@import expands eagerly at session start for modularity (not token deferral); move file-type rules into .claude/rules/ with paths: globs.",
+      D: "@import expands eagerly at startup (not lazy deferral); move rules to .claude/rules/ with paths: globs.",
     },
     status: "verified",
     contentVersion: 1,

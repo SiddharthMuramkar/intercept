@@ -69,13 +69,20 @@ describe("Seed Curriculum (6 Topics, Lesson 1.1, 4 Test Items) & Server-Only Key
     expect(stderrOutput).toContain("This module cannot be imported from a Client Component module");
   });
 
-  it("loads all 4 server-only keys cleanly under react-server condition with balanced A/B/C/D answers", () => {
+  it("loads the 4 lesson-1-1 server-only keys cleanly under react-server condition with balanced A/B/C/D answers", () => {
     const script = `
       (async () => {
         const { loadFullCurriculum } = await import("./src/curriculum/keys-loader.ts");
         const full = await loadFullCurriculum();
-        const letters = full.keys.map((k) => k.correctOption).sort();
-        console.log(JSON.stringify({ count: full.keys.length, letters, itemIds: full.keys.map((k) => k.itemId) }));
+        const lesson11Keys = full.keys.filter((k) => k.itemId.startsWith("item-test-1-1-"));
+        const letters = lesson11Keys.map((k) => k.correctOption).sort();
+        console.log(JSON.stringify({
+          totalCount: full.keys.length,
+          count: lesson11Keys.length,
+          letters,
+          itemIds: lesson11Keys.map((k) => k.itemId),
+          hasParity: full.keys.length === full.items.length,
+        }));
       })();
     `;
     const tmpFile = path.join(os.tmpdir(), `intercept-key-check-${Date.now()}.mts`);
@@ -86,10 +93,14 @@ describe("Seed Curriculum (6 Topics, Lesson 1.1, 4 Test Items) & Server-Only Key
         { encoding: "utf8", cwd: process.cwd(), stdio: "pipe" },
       ).trim();
       const parsed = JSON.parse(stdout) as {
+        totalCount: number;
         count: number;
         letters: string[];
         itemIds: string[];
+        hasParity: boolean;
       };
+      expect(parsed.totalCount).toBeGreaterThanOrEqual(4);
+      expect(parsed.hasParity).toBe(true);
       expect(parsed.count).toBe(4);
       expect(parsed.letters).toEqual(["A", "B", "C", "D"]);
       expect(parsed.itemIds).toEqual([

@@ -367,4 +367,10 @@ describe("lib/rag Parallel v1 search & extract adapter", () => {
       ]),
     );
   });
+
+  it("splits Parallel timeout constants into 6s Search and 8s Extract", async () => {
+    const constants = await import("@/core/rag/constants");
+    expect(constants.PARALLEL_SEARCH_TIMEOUT_MS).toBe(6_000);
+    expect(constants.PARALLEL_EXTRACT_TIMEOUT_MS).toBe(8_000);
+  });
 });

@@ -61,6 +61,20 @@ test(".github/workflows/curriculum-drift-audit.yml enforces monthly read-only dr
   assert.match(activeLines, /\bgh\s+issue\s+edit\b/, "Workflow must update an existing issue");
   assert.match(activeLines, /\bgh\s+issue\s+create\b/, "Workflow must create the issue if absent");
 
+  // Persists baseline ETags via actions/cache for clean-month continuity (no repo writes)
+  assert.match(activeLines, /actions\/cache\/restore@v4/, "Workflow must restore cached baseline");
+  assert.match(activeLines, /actions\/cache\/save@v4/, "Workflow must save cached baseline");
+  assert.match(
+    activeLines,
+    /key:\s*curriculum-drift-baseline-\$\{\{\s*github\.run_id\s*\}\}/,
+    "Workflow cache key must include github.run_id",
+  );
+  assert.match(
+    activeLines,
+    /restore-keys:[\s\S]*curriculum-drift-baseline-/,
+    "Workflow must use curriculum-drift-baseline- restore-keys prefix",
+  );
+
   // Toolchain pins match repo CI
   assert.match(activeLines, /26\.15\.1/, "Workflow must pin Node 26.15.1");
   assert.match(activeLines, /12\.\d+\.\d+/, "Workflow must pin pnpm 12");

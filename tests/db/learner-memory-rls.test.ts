@@ -108,7 +108,7 @@ describe("Layer 3-4 Learner Memory RLS, pgboss isolation & sweep functions (PG18
         conceptId: "d1.loop.stop_reason_control",
         examDomain: 1,
         misconceptionCode: "MIS-LOOP-01",
-        episodeKind: "struggle",
+        episodeKind: "confusion",
         summary: "Confused text presence with stop_reason termination.",
         contentHash: "hash-ep-a-1",
       });
@@ -147,7 +147,7 @@ describe("Layer 3-4 Learner Memory RLS, pgboss isolation & sweep functions (PG18
         tx.insert(learnerEpisodes).values({
           learnerId: learnerAId,
           tutorSessionId: sessionBId,
-          episodeKind: "question",
+          episodeKind: "confusion",
           summary: "Forged episode",
           contentHash: "hash-forged",
         }),
@@ -161,9 +161,22 @@ describe("Layer 3-4 Learner Memory RLS, pgboss isolation & sweep functions (PG18
           learnerId: learnerAId,
           tutorSessionId: sessionAId,
           misconceptionCode: "MIS-FAKE-99",
-          episodeKind: "misconception_hint",
+          episodeKind: "confusion",
           summary: "Invalid code",
           contentHash: "hash-invalid-mis",
+        }),
+      ),
+    ).rejects.toThrow();
+
+    // Legacy episode_kind values rejected by CHECK constraint after migration 0021
+    await expect(
+      withLearnerTx(appClient.db, learnerAId, async (tx) =>
+        tx.insert(learnerEpisodes).values({
+          learnerId: learnerAId,
+          tutorSessionId: sessionAId,
+          episodeKind: "struggle",
+          summary: "Legacy kind rejected",
+          contentHash: "hash-legacy-kind",
         }),
       ),
     ).rejects.toThrow();

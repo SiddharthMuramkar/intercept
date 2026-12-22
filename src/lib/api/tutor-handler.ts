@@ -4,7 +4,11 @@ import type { AuthPort } from "@/core/ports/auth";
 import { type Clock, SystemClock } from "@/core/ports/clock";
 import type { SearchPort } from "@/core/ports/search";
 import type { TutorModelPort } from "@/core/ports/tutor-model";
-import { PARALLEL_ESTIMATED_CALL_COST_MICRO_USD, parseQuotaConfig } from "@/core/quotas/config";
+import {
+  computeParallelExtractCostMicroUsd,
+  computeParallelSearchCostMicroUsd,
+  parseQuotaConfig,
+} from "@/core/quotas/config";
 import type { QuotaConfig } from "@/core/quotas/types";
 import type { CircuitBreaker } from "@/core/rag/circuit-breaker";
 import type { RagRetrieverPort } from "@/core/rag/types";
@@ -187,10 +191,14 @@ function buildService(
         }
       : undefined,
     onParallelCallCompleted: quotaHooks
-      ? async () => {
+      ? async (meta) => {
+          const costMicroUsd =
+            meta?.toolName === "read_doc_page"
+              ? computeParallelExtractCostMicroUsd(meta.urlCount ?? 1)
+              : computeParallelSearchCostMicroUsd(meta?.resultCount ?? 0);
           await recordGlobalAiSpend(deps.db, {
             provider: "parallel",
-            costMicroUsd: PARALLEL_ESTIMATED_CALL_COST_MICRO_USD,
+            costMicroUsd,
             config: quotaConfig,
             now: clock.now(),
           });

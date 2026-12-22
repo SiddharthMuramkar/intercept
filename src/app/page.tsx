@@ -5,6 +5,7 @@ import { SystemClock } from "@/core/ports/clock";
 import { computeRoadmapOverview } from "@/core/roadmap/topics";
 import { getDb } from "@/db/client";
 import { getLearnerLessonProgress } from "@/db/repositories/learner-progress";
+import { loadLearnerReadinessSnapshot } from "@/db/repositories/readiness";
 import { resolveVerifiedLearner } from "@/lib/auth/resolve-learner";
 import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
 import { loadLearnerMemoryOverview } from "@/lib/memory/memory-view-service";
@@ -25,15 +26,17 @@ export default async function HomePage() {
     redirect("/login");
   }
 
-  const [progress, memory] = await Promise.all([
+  const now = new SystemClock().now();
+  const [progress, memory, readiness] = await Promise.all([
     getLearnerLessonProgress(db, resolved.learner.learnerId),
-    loadLearnerMemoryOverview(db, resolved.learner.learnerId, new SystemClock().now()),
+    loadLearnerMemoryOverview(db, resolved.learner.learnerId, now),
+    loadLearnerReadinessSnapshot(db, resolved.learner.learnerId, now),
   ]);
   const overview = computeRoadmapOverview(progress);
 
   return (
     <AppShell>
-      <RoadmapView overview={overview} upNextCards={memory.upNextCards} />
+      <RoadmapView overview={overview} upNextCards={memory.upNextCards} readiness={readiness} />
     </AppShell>
   );
 }

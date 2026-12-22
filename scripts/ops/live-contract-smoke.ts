@@ -266,7 +266,7 @@ const TURN_2_PROMPT =
 
 export function buildLithosaiTurn1Payload(
   model = LITHOSAI_DEFAULT_MODEL,
-  maxCompletionTokens = 4096,
+  maxCompletionTokens = 32_768,
 ): Record<string, unknown> {
   // Strictly omit forbidden/cache-breaking fields per ADR-0007
   return {
@@ -285,7 +285,7 @@ export function buildLithosaiTurn1Payload(
 export function buildLithosaiTurn2Payload(
   turn1: Pick<ParsedSseTurn, "content" | "reasoningContent">,
   model = LITHOSAI_DEFAULT_MODEL,
-  maxCompletionTokens = 4096,
+  maxCompletionTokens = 32_768,
 ): Record<string, unknown> {
   return {
     model,
@@ -401,7 +401,7 @@ export async function runLithosaiContractSmoke(
 ): Promise<LithosaiSmokeResult> {
   const baseUrl = (config.baseUrl ?? LITHOSAI_DEFAULT_BASE_URL).replace(/\/+$/, "");
   const model = config.model ?? LITHOSAI_DEFAULT_MODEL;
-  const maxCompletionTokens = config.maxCompletionTokens ?? 4096;
+  const maxCompletionTokens = config.maxCompletionTokens ?? 32_768;
   const timeoutMs = config.timeoutMs ?? 90_000;
 
   if (!config.apiKey) {

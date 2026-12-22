@@ -10,6 +10,7 @@ export type LithosAiErrorKind =
   | "rate_limit"
   | "upstream_server_error"
   | "connection_error"
+  | "timeout"
   | "aborted"
   | "empty_length_truncation"
   | "invalid_request_config";

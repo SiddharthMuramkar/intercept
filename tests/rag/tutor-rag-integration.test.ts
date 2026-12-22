@@ -403,7 +403,7 @@ describe("Tutor + Hybrid RAG + Parallel live search integration", () => {
     expect(savedAssistant?.citations).toHaveLength(2);
   });
 
-  it("omits search tools during test_debrief and degrades smoothly with fallback notice when RAG/search fail", async () => {
+  it("enables live search tools (without Widget tools) during test_debrief and degrades smoothly with fallback notice when RAG fails", async () => {
     const repo = new InMemoryTutorRepo();
     const clock = new VirtualClock(new Date("2026-12-22T12:00:00.000Z"));
     const capturedRequests: TutorCompletionRequest[] = [];
@@ -445,10 +445,10 @@ describe("Tutor + Hybrid RAG + Parallel live search integration", () => {
       ragRetriever: failingRag,
       searchPort: {
         async searchOfficialDocs() {
-          throw new Error("should not be offered in test_debrief");
+          throw new Error("live search unavailable");
         },
         async readDocPages() {
-          throw new Error("should not be offered in test_debrief");
+          throw new Error("live extract unavailable");
         },
       },
       hasActiveTestAttempt: async () => false,
@@ -466,7 +466,9 @@ describe("Tutor + Hybrid RAG + Parallel live search integration", () => {
       events.push(ev);
     }
 
-    expect(capturedRequests[0]?.tools).toEqual([]);
+    const offeredToolNames = (capturedRequests[0]?.tools ?? []).map((t) => t.function.name);
+    expect(offeredToolNames).toEqual(["search_official_docs", "read_doc_page"]);
+    expect(offeredToolNames.some((name) => name.startsWith("widget_"))).toBe(false);
     const citationsEvent = events.find((e) => e.type === "citations");
     expect(citationsEvent?.type).toBe("citations");
     if (citationsEvent?.type === "citations") {

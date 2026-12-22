@@ -4,7 +4,10 @@ vi.mock("server-only", () => ({}));
 
 import type { AiCallTelemetryRecordInput } from "@/core/observability/types";
 import { VirtualClock } from "@/core/ports/clock";
-import { PARALLEL_ESTIMATED_CALL_COST_MICRO_USD } from "@/core/quotas/config";
+import {
+  computeParallelExtractCostMicroUsd,
+  computeParallelSearchCostMicroUsd,
+} from "@/core/quotas/config";
 import { CircuitBreaker } from "@/core/rag/circuit-breaker";
 import { LITHOSAI_TUTOR_MODEL } from "@/core/tutor/constants";
 import { createLithosAiAdapter } from "@/core/tutor/lithosai-adapter";
@@ -265,13 +268,11 @@ describe("per-HTTP-call telemetry adapter instrumentation", () => {
         return new Response(
           JSON.stringify({
             search_id: "s1",
-            results: [
-              {
-                url: "https://platform.claude.com/docs/en/home",
-                title: "Docs",
-                excerpts: ["hi"],
-              },
-            ],
+            results: Array.from({ length: 12 }, (_, i) => ({
+              url: `https://platform.claude.com/docs/en/page-${i}`,
+              title: `Docs ${i}`,
+              excerpts: ["hi"],
+            })),
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );
@@ -302,7 +303,11 @@ describe("per-HTTP-call telemetry adapter instrumentation", () => {
       sessionId: "sess-1",
     });
     await adapter.readDocPages({
-      urls: ["https://platform.claude.com/docs/en/home"],
+      urls: [
+        "https://platform.claude.com/docs/en/home",
+        "https://code.claude.com/docs/en/hooks",
+        "https://modelcontextprotocol.io/docs/learn/architecture",
+      ],
       sessionId: "sess-1",
     });
 
@@ -321,16 +326,20 @@ describe("per-HTTP-call telemetry adapter instrumentation", () => {
       attemptNumber: 2,
       outcome: "ok",
       httpStatus: 200,
-      costMicroUsd: PARALLEL_ESTIMATED_CALL_COST_MICRO_USD,
+      // 12 results -> 1_000n base + 2 * 100n extra = 1_200n
+      costMicroUsd: computeParallelSearchCostMicroUsd(12),
     });
+    expect(events[1]?.costMicroUsd).toBe(1_200n);
     expect(events[2]).toMatchObject({
       provider: "parallel",
       purpose: "parallel_extract",
       attemptNumber: 1,
       outcome: "ok",
       httpStatus: 200,
-      costMicroUsd: PARALLEL_ESTIMATED_CALL_COST_MICRO_USD,
+      // 3 allowlisted URLs -> 3 * 1_000n = 3_000n
+      costMicroUsd: computeParallelExtractCostMicroUsd(3),
     });
+    expect(events[2]?.costMicroUsd).toBe(3_000n);
   });
 
   it("emits CircuitBreaker state transitions for closed -> open -> half_open -> closed", () => {

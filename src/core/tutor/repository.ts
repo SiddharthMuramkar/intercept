@@ -1,4 +1,5 @@
 import type { TutorToolCall } from "@/core/ports/tutor-model";
+import type { RagPromptChunk } from "@/core/rag/types";
 import type { WidgetStateSnapshot } from "@/widgets/contract";
 import type {
   TutorMessageRecord,
@@ -25,6 +26,7 @@ export interface AppendTutorMessageInput {
   readonly toolCallId?: string | null;
   readonly widgetSnapshot?: WidgetStateSnapshot | null;
   readonly escalatedFromSimplerView?: boolean;
+  readonly ragChunks?: readonly RagPromptChunk[] | null;
   readonly citations?: readonly unknown[];
   readonly finishReason?: string | null;
   readonly promptTokens?: number | null;

@@ -501,7 +501,11 @@ export async function gradeAndPersistMemoryBatch(
       firstObservedAt: prior?.firstObservedAt ?? now,
       lastObservedAt: eventRows.some(
         (e) =>
-          e.code === code && e.eventType !== "streak_progress" && e.eventType !== "streak_reset",
+          e.code === code &&
+          (e.eventType === "observed" ||
+            e.eventType === "reactivated" ||
+            e.eventType === "regressed" ||
+            e.eventType === "inferred_observed"),
       )
         ? now
         : (prior?.lastObservedAt ?? now),

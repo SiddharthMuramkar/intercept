@@ -120,7 +120,7 @@ export function evaluateAlertConditions(snapshot: OpsAlertSnapshot): AlertCondit
     {
       alertKey: "cache_hit_low_24h",
       firing:
-        snapshot.multiTurnCalls24h > 0 &&
+        snapshot.multiTurnCalls24h >= 10 &&
         snapshot.multiTurnCacheHitPct24h !== null &&
         snapshot.multiTurnCacheHitPct24h < CACHE_HIT_MIN_PCT,
       severity: "P2",

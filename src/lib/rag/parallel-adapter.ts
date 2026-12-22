@@ -11,23 +11,29 @@ import type {
   DocSearchResult,
   SearchPort,
 } from "@/core/ports/search";
-import { PARALLEL_ESTIMATED_CALL_COST_MICRO_USD } from "@/core/quotas/config";
+import {
+  computeParallelExtractCostMicroUsd,
+  computeParallelSearchCostMicroUsd,
+} from "@/core/quotas/config";
 import {
   filterAndValidateOfficialUrls,
   PARALLEL_INCLUDE_DOMAINS,
   sanitizeCitationUrl,
 } from "@/core/rag/allowlist";
 import {
+  PARALLEL_EXTRACT_TIMEOUT_MS,
   PARALLEL_MAX_CHARS_TOTAL,
   PARALLEL_MAX_RETRIES,
   PARALLEL_MAX_SEARCH_RESULTS,
-  PARALLEL_TIMEOUT_MS,
+  PARALLEL_SEARCH_TIMEOUT_MS,
 } from "@/core/rag/constants";
 
 export interface ParallelSearchAdapterOptions {
   readonly apiKey: string;
   readonly baseUrl?: string;
   readonly timeoutMs?: number;
+  readonly searchTimeoutMs?: number;
+  readonly extractTimeoutMs?: number;
   readonly maxRetries?: number;
   /** Invoked once per individual HTTP attempt (including SDK retries and failures). */
   readonly onCallComplete?: (event: AiCallTelemetryRecordInput) => void | Promise<void>;
@@ -39,6 +45,7 @@ const PARALLEL_MODEL_LABEL = "parallel-v1-fast";
 
 interface ParallelAttemptContext {
   readonly purpose: Extract<AiCallPurpose, "parallel_search" | "parallel_extract">;
+  readonly urlCount?: number;
   attempt: number;
 }
 
@@ -61,7 +68,10 @@ function classifyParallelError(status: number | null, error: unknown): string {
  *   both request URLs and returned URLs / `final_url` redirects.
  */
 export function createParallelSearchAdapter(options: ParallelSearchAdapterOptions): SearchPort {
-  const timeoutMs = options.timeoutMs ?? PARALLEL_TIMEOUT_MS;
+  const searchTimeoutMs =
+    options.searchTimeoutMs ?? options.timeoutMs ?? PARALLEL_SEARCH_TIMEOUT_MS;
+  const extractTimeoutMs =
+    options.extractTimeoutMs ?? options.timeoutMs ?? PARALLEL_EXTRACT_TIMEOUT_MS;
   const maxRetries = options.maxRetries ?? PARALLEL_MAX_RETRIES;
   const baseFetch = options.fetch ?? globalThis.fetch;
   const attemptStorage = new AsyncLocalStorage<ParallelAttemptContext>();
@@ -87,6 +97,25 @@ export function createParallelSearchAdapter(options: ParallelSearchAdapterOption
     try {
       const response = await baseFetch(input, init);
       const elapsedMs = Math.max(0, Math.round(performance.now() - startedAt));
+      let costMicroUsd = 0n;
+      if (response.ok) {
+        if (purpose === "parallel_extract") {
+          costMicroUsd = computeParallelExtractCostMicroUsd(ctx?.urlCount ?? 1);
+        } else {
+          const resultCount = await response
+            .clone()
+            .json()
+            .then((body: unknown) => {
+              const results =
+                body && typeof body === "object" && "results" in body
+                  ? (body as { results?: unknown }).results
+                  : undefined;
+              return Array.isArray(results) ? results.length : 0;
+            })
+            .catch(() => 0);
+          costMicroUsd = computeParallelSearchCostMicroUsd(resultCount);
+        }
+      }
       await emitTelemetry({
         provider: "parallel",
         purpose,
@@ -100,7 +129,7 @@ export function createParallelSearchAdapter(options: ParallelSearchAdapterOption
         cachedTokens: 0,
         completionTokens: 0,
         reasoningTokens: 0,
-        costMicroUsd: response.ok ? PARALLEL_ESTIMATED_CALL_COST_MICRO_USD : 0n,
+        costMicroUsd,
         ttfbMs: elapsedMs,
         ttltMs: elapsedMs,
         occurredAt: new Date(),
@@ -135,7 +164,7 @@ export function createParallelSearchAdapter(options: ParallelSearchAdapterOption
   const client = new Parallel({
     apiKey: options.apiKey,
     ...(options.baseUrl ? { baseURL: options.baseUrl } : {}),
-    timeout: timeoutMs,
+    timeout: extractTimeoutMs,
     maxRetries,
     fetch: options.onCallComplete || options.fetch ? instrumentedFetch : undefined,
   });
@@ -168,7 +197,7 @@ export function createParallelSearchAdapter(options: ParallelSearchAdapterOption
           },
           {
             signal: input.signal,
-            timeout: timeoutMs,
+            timeout: searchTimeoutMs,
             maxRetries,
           },
         ),
@@ -212,25 +241,27 @@ export function createParallelSearchAdapter(options: ParallelSearchAdapterOption
         };
       }
 
-      const response = await attemptStorage.run({ purpose: "parallel_extract", attempt: 0 }, () =>
-        client.extract(
-          {
-            urls: allowed,
-            ...(input.objective ? { objective: input.objective } : {}),
-            mode: "fast",
-            session_id: input.sessionId,
-            max_chars_total: PARALLEL_MAX_CHARS_TOTAL,
-            advanced_settings: {
-              excerpt_settings: { max_chars_per_result: 4_000 },
-              full_content: false,
+      const response = await attemptStorage.run(
+        { purpose: "parallel_extract", urlCount: allowed.length, attempt: 0 },
+        () =>
+          client.extract(
+            {
+              urls: allowed,
+              ...(input.objective ? { objective: input.objective } : {}),
+              mode: "fast",
+              session_id: input.sessionId,
+              max_chars_total: PARALLEL_MAX_CHARS_TOTAL,
+              advanced_settings: {
+                excerpt_settings: { max_chars_per_result: 4_000 },
+                full_content: false,
+              },
             },
-          },
-          {
-            signal: input.signal,
-            timeout: timeoutMs,
-            maxRetries,
-          },
-        ),
+            {
+              signal: input.signal,
+              timeout: extractTimeoutMs,
+              maxRetries,
+            },
+          ),
       );
 
       const upstreamErrors: DocExtractError[] = response.errors.map((err) => ({

@@ -73,8 +73,8 @@ export async function ensureWorkerQueues(
     readonly extractionRetryDelaySeconds?: number;
   } = {},
 ): Promise<void> {
-  const retryLimit = options.extractionRetryLimit ?? 2;
-  const retryDelay = options.extractionRetryDelaySeconds ?? 10;
+  const retryLimit = options.extractionRetryLimit ?? 5;
+  const retryDelay = options.extractionRetryDelaySeconds ?? 60;
 
   await boss.createQueue(EXTRACTION_DLQ, {
     policy: "standard",
@@ -88,7 +88,7 @@ export async function ensureWorkerQueues(
     retryLimit,
     retryDelay,
     retryBackoff,
-    ...(retryBackoff ? { retryDelayMax: 120 } : {}),
+    ...(retryBackoff ? { retryDelayMax: Math.max(120, retryDelay * 16) } : {}),
     expireInSeconds: 300,
     deleteAfterSeconds: 60 * 60 * 24 * 7,
   });

@@ -189,7 +189,7 @@ describe("alert condition evaluation & 15-minute cooldown / recovery", () => {
         lithosaiRecentAuth401: true,
         dailySpendUtilizationPct: 100,
         dailySpendUsd: 25,
-        multiTurnCalls24h: 5,
+        multiTurnCalls24h: 10,
         multiTurnCacheHitPct24h: 59.9,
         dlqCount: 2,
         workerHeartbeatAgeMs: 5 * 60 * 1_000 + 1,
@@ -212,6 +212,17 @@ describe("alert condition evaluation & 15-minute cooldown / recovery", () => {
     expect(firingByKey.get("worker_stale")?.severity).toBe("P1");
     expect(firingByKey.get("tei_fallback_sustained")?.firing).toBe(true);
     expect(firingByKey.get("disk_usage_high")?.firing).toBe(true);
+
+    // Below 10 multi-turn calls in 24h, cache_hit_low_24h stays suppressed.
+    const lowVolume = new Map(
+      evaluateAlertConditions(
+        baseAlertSnapshot({
+          multiTurnCalls24h: 9,
+          multiTurnCacheHitPct24h: 10,
+        }),
+      ).map((ev) => [ev.alertKey, ev]),
+    );
+    expect(lowVolume.get("cache_hit_low_24h")?.firing).toBe(false);
   });
 
   it("enforces 15-minute per-key cooldown deduplication and immediate recovery notice", () => {

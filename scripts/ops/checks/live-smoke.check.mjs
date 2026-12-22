@@ -180,6 +180,7 @@ test("LithosAI live smoke verifies model ID, forbidden-field hygiene, empty-choi
     for (const reqBody of capturedRequests) {
       assert.equal(reqBody.model, "moonshotai/Kimi-K3.1-Pro-ultra");
       assert.equal(reqBody.reasoning_effort, "max");
+      assert.equal(reqBody.max_completion_tokens, 32_768);
       assert.equal(reqBody.stream, true);
       assert.deepEqual(reqBody.stream_options, { include_usage: true });
       for (const key of forbidden) {

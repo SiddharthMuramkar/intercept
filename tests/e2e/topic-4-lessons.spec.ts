@@ -65,9 +65,15 @@ test.describe("Topic 4 — Prompt Engineering & Structured Output live Lessons &
   }) => {
     await seedAndVisit(context, page, "l41", "/learn/lesson-4-1");
     await expect(page.getByTestId("prompt-output-comparator")).toBeVisible();
-    await page.getByTestId("preset-broken").click();
+    await page.waitForLoadState("networkidle");
+    const brokenPreset = page.getByTestId("preset-broken");
+    const refFixPreset = page.getByTestId("preset-reference_fix");
+    await expect(brokenPreset).toBeEnabled();
+    await expect(refFixPreset).toBeEnabled();
+    await brokenPreset.click();
     await expect(page.getByTestId("breakfix-status")).toHaveAttribute("data-passed", "false");
-    await page.getByTestId("preset-reference_fix").click();
+    await refFixPreset.click();
+    await expect(refFixPreset).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("breakfix-status")).toHaveAttribute("data-passed", "true");
     await expect(page.getByTestId("comparator-consequence")).toHaveAttribute(
       "data-status",

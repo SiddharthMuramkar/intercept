@@ -23,6 +23,7 @@ import {
   buildSearchToolSchemas,
   createTurnSearchExecutor,
   isSearchToolName,
+  type ParallelCallCompletedMeta,
 } from "@/core/rag/search-tools";
 import {
   CITATION_BADGE_BY_SOURCE_TYPE,
@@ -83,7 +84,7 @@ export interface TutorSessionServiceDeps {
     learnerId: string,
     now: Date,
   ) => Promise<{ allowed: true } | { allowed: false; reason?: string; message: string }>;
-  readonly onParallelCallCompleted?: () => Promise<void> | void;
+  readonly onParallelCallCompleted?: (meta: ParallelCallCompletedMeta) => Promise<void> | void;
   readonly onUsageRecorded?: (usage: TutorUsage, costMicroUsd: bigint) => Promise<void> | void;
   readonly onBillingQuotaExhausted?: (error: LithosAiError) => Promise<void> | void;
 }
@@ -294,7 +295,7 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
       const now = deps.clock.now();
       const resolved = await resolveSession(input.learnerId, input.scope, input.sessionId, now);
       const session = resolved.session;
-      const searchEnabled = session.scopeType === "lesson" && Boolean(deps.searchPort);
+      const searchEnabled = Boolean(deps.searchPort);
       const tools = searchEnabled
         ? [...buildWidgetToolSchemas(session.scopeType), ...buildSearchToolSchemas()]
         : buildWidgetToolSchemas(session.scopeType);
@@ -369,6 +370,7 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
           content: input.message,
           widgetSnapshot: session.scopeType === "lesson" ? (input.widgetSnapshot ?? null) : null,
           escalatedFromSimplerView: input.escalatedFromSimplerView ?? false,
+          ragChunks: localRagChunks.length > 0 ? localRagChunks : null,
           now: deps.clock.now(),
         });
         workingHistory.push(savedUser);

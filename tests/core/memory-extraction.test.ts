@@ -56,14 +56,14 @@ describe("Session-boundary extraction contract & closed MIS-* safety guards", ()
         ],
         episodes: [
           {
-            kind: "struggle",
+            kind: "confusion",
             conceptId: validConcept,
             misconceptionCode: validMis,
             summary: "Hesitated on stop_reason termination rules.",
             evidenceExcerpt: "Checking text seemed easier.",
           },
           {
-            kind: "question",
+            kind: "analogy_worked",
             conceptId: "d9.fake.nonexistent",
             misconceptionCode: null,
             summary: "Asked about streaming retries.",
@@ -250,8 +250,8 @@ describe("Session-boundary extraction contract & closed MIS-* safety guards", ()
     expect(compactJoined).not.toContain("hugePayload");
     expect(compactJoined.length).toBeLessThan(fullJoined.length);
 
-    expect(computeEpisodeContentHash("struggle", "Check stop_reason.", "MIS-LOOP-01")).toBe(
-      computeEpisodeContentHash("struggle", "  check stop_reason. ", "MIS-LOOP-01"),
+    expect(computeEpisodeContentHash("confusion", "Check stop_reason.", "MIS-LOOP-01")).toBe(
+      computeEpisodeContentHash("confusion", "  check stop_reason. ", "MIS-LOOP-01"),
     );
   });
 });

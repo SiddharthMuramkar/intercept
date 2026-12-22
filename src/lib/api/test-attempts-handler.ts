@@ -8,6 +8,7 @@ import {
   AssessmentError,
   type AssessmentErrorCode,
   getTestAttempt,
+  setTestAttemptItemFlag,
   startTestAttempt,
   submitTestAttempt,
 } from "@/lib/assessment/test-service";
@@ -24,6 +25,12 @@ export interface TestAttemptHandlerDeps {
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 const UuidSchema = z.string().uuid();
 const StartBodySchema = z.object({ lessonId: z.string().min(1).max(64) }).strict();
+const FlagPatchBodySchema = z
+  .object({
+    itemId: z.string().min(1).max(64),
+    flagged: z.boolean(),
+  })
+  .strict();
 const SubmitBodySchema = z
   .object({
     answers: z
@@ -140,6 +147,34 @@ export async function handleAttemptGet(
     return failure("attempt_not_found", "Test attempt not found.", 404);
   }
   return json(view, 200);
+}
+
+/** `PATCH /api/tests/attempts/:id` — persists mid-attempt Flag for Review toggles. */
+export async function handleAttemptFlagPatch(
+  request: NextRequest,
+  attemptId: string,
+  deps: TestAttemptHandlerDeps,
+): Promise<NextResponse> {
+  const auth = await authenticate(deps);
+  if (auth.response) return auth.response;
+  if (!UuidSchema.safeParse(attemptId).success) {
+    return failure("attempt_not_found", "Test attempt not found.", 404);
+  }
+  const body = FlagPatchBodySchema.safeParse(await readJson(request));
+  if (!body.success) {
+    return failure("invalid_request", "Expected a JSON body with { itemId, flagged }.", 400);
+  }
+  try {
+    const updated = await setTestAttemptItemFlag(serviceDeps(deps), {
+      learnerId: auth.learnerId,
+      attemptId,
+      itemId: body.data.itemId,
+      flagged: body.data.flagged,
+    });
+    return json(updated, 200);
+  } catch (error) {
+    return assessmentFailure(error);
+  }
 }
 
 /** `POST /api/tests/attempts/:id/submit` — server-authoritative grading + Learner Memory. */

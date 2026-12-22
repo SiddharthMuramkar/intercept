@@ -211,4 +211,217 @@ describe("Tutor prompt builder (byte-stable prefix & user-turn tail)", () => {
     expect(messages[2]?.content).toContain("Previously reviewed tool_result bundling.");
     expect(messages[0]?.content).toBe(STATIC_TUTOR_SYSTEM_PROMPT);
   });
+
+  it("caps frozen snapshot at top 5 weak/due Concepts, top 5 regressed/active Misconceptions, readiness, and last 2 summaries", () => {
+    const now = new Date("2026-12-22T12:00:00.000Z");
+    const snap = buildFrozenLearnerMemorySnapshot({
+      now,
+      concepts: [
+        {
+          conceptId: "c.solid.fresh",
+          band: "solid",
+          dueAt: new Date("2026-12-30T12:00:00Z"),
+          retrievability: 0.95,
+        },
+        {
+          conceptId: "c.fragile.now.1",
+          band: "fragile",
+          dueAt: new Date("2026-12-20T12:00:00Z"),
+          retrievability: 0.5,
+        },
+        {
+          conceptId: "c.fragile.now.2",
+          band: "fragile",
+          dueAt: new Date("2026-12-20T12:00:00Z"),
+          retrievability: 0.6,
+        },
+        {
+          conceptId: "c.dev.now.1",
+          band: "developing",
+          dueAt: new Date("2026-12-21T12:00:00Z"),
+          retrievability: 0.7,
+        },
+        {
+          conceptId: "c.dev.now.2",
+          band: "developing",
+          dueAt: new Date("2026-12-21T12:00:00Z"),
+          retrievability: 0.75,
+        },
+        {
+          conceptId: "c.dev.soon",
+          band: "developing",
+          dueAt: new Date("2026-12-23T12:00:00Z"),
+          retrievability: 0.85,
+        },
+        {
+          conceptId: "c.ready.fresh",
+          band: "exam_ready",
+          dueAt: new Date("2027-01-10T12:00:00Z"),
+          retrievability: 0.99,
+        },
+      ],
+      misconceptions: [
+        {
+          code: "MIS-A",
+          title: "A",
+          status: "active",
+          evidenceSource: "tutor_chat",
+          observationCount: 1,
+        },
+        {
+          code: "MIS-B",
+          title: "B",
+          status: "regressed",
+          evidenceSource: "assessment",
+          observationCount: 2,
+        },
+        {
+          code: "MIS-C",
+          title: "C",
+          status: "active",
+          evidenceSource: "assessment",
+          observationCount: 5,
+        },
+        {
+          code: "MIS-D",
+          title: "D",
+          status: "active",
+          evidenceSource: "assessment",
+          observationCount: 3,
+        },
+        {
+          code: "MIS-E",
+          title: "E",
+          status: "regressed",
+          evidenceSource: "tutor_chat",
+          observationCount: 1,
+        },
+        {
+          code: "MIS-F",
+          title: "F",
+          status: "active",
+          evidenceSource: "assessment",
+          observationCount: 1,
+        },
+        {
+          code: "MIS-G",
+          title: "G",
+          status: "remediated",
+          evidenceSource: "assessment",
+          observationCount: 9,
+        },
+      ],
+      readiness: {
+        score: 740,
+        coverageLabel: "All 6 Exam Scenarios verified (120 unseen items)",
+        isStale: true,
+        staleReasons: ["older_than_14_days"],
+        weakestDomain: "D2",
+        weakestScenario: "S4",
+      },
+      recentSummaries: [
+        {
+          scopeType: "lesson",
+          lessonId: "lesson-1-1",
+          summaryText: "Latest 1",
+          recommendedNext: null,
+        },
+        {
+          scopeType: "lesson",
+          lessonId: "lesson-1-2",
+          summaryText: "Latest 2",
+          recommendedNext: null,
+        },
+        {
+          scopeType: "lesson",
+          lessonId: "lesson-1-3",
+          summaryText: "Oldest 3 dropped",
+          recommendedNext: null,
+        },
+      ],
+    });
+
+    const parsed = JSON.parse(snap) as {
+      concepts: Array<{ id: string }>;
+      misconceptions: Array<{ code: string }>;
+      readiness: {
+        score: number;
+        isStale: boolean;
+        weakestDomain: string;
+        weakestScenario: string;
+      };
+      recentSummaries: Array<{ summaryText: string }>;
+    };
+    expect(parsed.concepts.map((c) => c.id)).toEqual([
+      "c.dev.now.1",
+      "c.dev.now.2",
+      "c.dev.soon",
+      "c.fragile.now.1",
+      "c.fragile.now.2",
+    ]);
+    expect(parsed.misconceptions.map((m) => m.code)).toEqual([
+      "MIS-B",
+      "MIS-C",
+      "MIS-D",
+      "MIS-E",
+      "MIS-F",
+    ]);
+    expect(parsed.readiness).toMatchObject({
+      score: 740,
+      isStale: true,
+      staleReasons: ["older_than_14_days"],
+      weakestDomain: "D2",
+      weakestScenario: "S4",
+    });
+    expect(parsed.recentSummaries).toHaveLength(2);
+    expect(parsed.recentSummaries.map((s) => s.summaryText)).not.toContain("Oldest 3 dropped");
+  });
+
+  it("replays Turn N's persisted ragChunks byte-identically when building Turn N+1", () => {
+    const turn1Chunks = [
+      {
+        sourceBadge: "Official Docs" as const,
+        title: "Stop reasons",
+        url: "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons",
+        verifiedAt: "2026-12-01",
+        excerpt: "Always branch on response.stop_reason.",
+      },
+    ];
+    const frozen = '{"concepts":[],"misconceptions":[]}';
+    const turn1 = buildTutorMessages({
+      scopeType: "lesson",
+      contextPrefix: "Canon",
+      frozenMemorySnapshot: frozen,
+      rolloverSummary: null,
+      history: [],
+      latestUserMessage: "How does stop_reason work?",
+      widgetSnapshot: SNAPSHOT_TURN_1,
+      ragChunks: turn1Chunks,
+    });
+    const turn2 = buildTutorMessages({
+      scopeType: "lesson",
+      contextPrefix: "Canon",
+      frozenMemorySnapshot: frozen,
+      rolloverSummary: null,
+      history: [
+        {
+          role: "user",
+          content: "How does stop_reason work?",
+          widgetSnapshot: SNAPSHOT_TURN_1,
+          ragChunks: turn1Chunks,
+        },
+        {
+          role: "assistant",
+          content: "Branch on stop_reason.",
+          reasoningContent: "Turn 1 reasoning",
+        },
+      ],
+      latestUserMessage: "What about tool_use?",
+      widgetSnapshot: SNAPSHOT_TURN_2,
+      ragChunks: [],
+    });
+
+    expect(turn2[3]).toEqual(turn1[3]);
+    expect(turn2[3]?.content).toContain("Always branch on response.stop_reason.");
+  });
 });

@@ -91,6 +91,7 @@ class InMemoryTutorRepo implements TutorSessionRepository {
       toolCallId: input.toolCallId ?? null,
       widgetSnapshot: input.widgetSnapshot ?? null,
       escalatedFromSimplerView: input.escalatedFromSimplerView ?? false,
+      ragChunks: input.ragChunks ? [...input.ragChunks] : null,
       citations: input.citations ? [...input.citations] : [],
       finishReason: input.finishReason ?? null,
       promptTokens: input.promptTokens ?? null,
@@ -736,5 +737,88 @@ describe("Tutor session service", () => {
         }),
       ),
     ).rejects.toThrow(TutorServiceError);
+  });
+
+  it("enables live official-docs search tools in debriefs while keeping Widget tools strictly disabled, and replays persisted ragChunks byte-identically", async () => {
+    const repo = new InMemoryTutorRepo();
+    const captured: TutorCompletionRequest[] = [];
+    const ragResults = [
+      {
+        chunk: {
+          id: "c1",
+          sourceKind: "cached_official_docs" as const,
+          sourceKey: "stop-reasons",
+          docVersion: "v1",
+          title: "Handling stop reasons",
+          url: "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons",
+          license: "Anthropic",
+          attribution: "Anthropic docs",
+          examDomain: 1,
+          taskStatement: "1.1",
+          headingPath: "Tool use",
+          contextPrefix: "",
+          body: "Branch on stop_reason rather than text presence.",
+          codeIdentifiers: ["stop_reason"],
+          contentHash: "hash-c1",
+          verifiedAt: "2026-12-01",
+        },
+        rrfScore: 0.9,
+        matchedLegs: ["fts_en" as const],
+      },
+    ];
+    let turnNum = 0;
+    const service = createTutorSessionService({
+      repo,
+      model: createScriptedModel([], captured),
+      clock: new VirtualClock(new Date("2026-12-22T12:00:00.000Z")),
+      hasActiveTestAttempt: async () => false,
+      loadMemorySnapshot: async () => '{"concepts":[],"misconceptions":[]}',
+      ragRetriever: {
+        async retrieve() {
+          turnNum += 1;
+          return {
+            hits: turnNum === 1 ? ragResults : [],
+            citations: [],
+            mode: "hybrid" as const,
+            fallbackNotice: null,
+          };
+        },
+      },
+      searchPort: {
+        async searchOfficialDocs() {
+          return { results: [], httpStatus: 200, latencyMs: 1 };
+        },
+        async readDocPages() {
+          return { results: [], errors: [], httpStatus: 200, latencyMs: 1 };
+        },
+      },
+    });
+
+    await collect(
+      service.streamTurn({
+        learnerId: "l1",
+        scope: { scopeType: "test_debrief", attemptId: "att-1" },
+        contextPrefix: "Debrief canon",
+        validTargets: null,
+        message: "Explain stop_reason.",
+      }),
+    );
+    await collect(
+      service.streamTurn({
+        learnerId: "l1",
+        scope: { scopeType: "test_debrief", attemptId: "att-1" },
+        contextPrefix: "Debrief canon",
+        validTargets: null,
+        message: "Follow-up question.",
+      }),
+    );
+
+    const toolNames = (captured[0]?.tools ?? []).map((t) => t.function.name);
+    expect(toolNames).toEqual(["search_official_docs", "read_doc_page"]);
+    expect(toolNames.some((n) => n.startsWith("widget_"))).toBe(false);
+
+    // Turn 1's formatted wire message (index 3) must be byte-identical inside Turn 2's request!
+    expect(captured[1]?.messages[3]).toEqual(captured[0]?.messages[3]);
+    expect(captured[1]?.messages[3]?.content).toContain("Branch on stop_reason");
   });
 });

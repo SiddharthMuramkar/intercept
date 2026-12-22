@@ -191,7 +191,7 @@ export const learnerEpisodes = pgTable(
       .where(sql`${table.embedding} IS NOT NULL`),
     check(
       "learner_episodes_kind_check",
-      sql`${table.episodeKind} IN ('struggle', 'breakthrough', 'misconception_hint', 'question', 'synthesis')`,
+      sql`${table.episodeKind} IN ('confusion', 'breakthrough', 'analogy_worked')`,
     ),
     check(
       "learner_episodes_exam_domain_check",

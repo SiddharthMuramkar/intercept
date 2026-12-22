@@ -3,6 +3,7 @@ import { retrievability } from "@/core/memory/fsrs-review";
 import { classifyMasteryBand } from "@/core/memory/mastery-band";
 import { isMisconceptionOpen, type MisconceptionStatus } from "@/core/memory/misconception-machine";
 import type { TutorToolCall } from "@/core/ports/tutor-model";
+import type { RagPromptChunk } from "@/core/rag/types";
 import { buildFrozenLearnerMemorySnapshot } from "@/core/tutor/prompt-builder";
 import type {
   AppendTutorMessageInput,
@@ -20,6 +21,7 @@ import type {
   TutorSessionStatus,
 } from "@/core/tutor/types";
 import type { AppDb } from "@/db/client";
+import { loadReadinessContextTx } from "@/db/repositories/readiness";
 import { type AppTransaction, withLearnerTx } from "@/db/rls";
 import {
   learnerConceptState,
@@ -82,6 +84,7 @@ function mapMessageRow(row: typeof tutorMessages.$inferSelect): TutorMessageReco
     toolCallId: row.toolCallId,
     widgetSnapshot: (row.widgetSnapshot as WidgetStateSnapshot | null) ?? null,
     escalatedFromSimplerView: row.escalatedFromSimplerView,
+    ragChunks: Array.isArray(row.ragChunks) ? (row.ragChunks as RagPromptChunk[]) : null,
     citations: Array.isArray(row.citations) ? row.citations : [],
     finishReason: row.finishReason,
     promptTokens: row.promptTokens,
@@ -220,6 +223,7 @@ export function createPostgresTutorRepository(
             toolCallId: input.toolCallId ?? null,
             widgetSnapshot: input.widgetSnapshot ?? null,
             escalatedFromSimplerView: input.escalatedFromSimplerView ?? false,
+            ragChunks: input.ragChunks ? [...input.ragChunks] : null,
             citations: input.citations ? [...input.citations] : [],
             finishReason: input.finishReason ?? null,
             promptTokens: input.promptTokens ?? null,
@@ -535,6 +539,7 @@ export async function loadFrozenLearnerMemorySnapshot(
         code: learnerMisconceptions.code,
         status: learnerMisconceptions.status,
         evidenceSource: learnerMisconceptions.evidenceSource,
+        observationCount: learnerMisconceptions.observationCount,
         title: misconceptions.title,
         conceptId: misconceptions.conceptId,
       })
@@ -552,7 +557,7 @@ export async function loadFrozenLearnerMemorySnapshot(
       .from(tutorSessionSummaries)
       .where(eq(tutorSessionSummaries.learnerId, learnerId))
       .orderBy(desc(tutorSessionSummaries.endedAt))
-      .limit(3);
+      .limit(2);
 
     const episodeRows = await tx
       .select({
@@ -564,6 +569,8 @@ export async function loadFrozenLearnerMemorySnapshot(
       .where(eq(learnerEpisodes.learnerId, learnerId))
       .orderBy(desc(learnerEpisodes.createdAt))
       .limit(4);
+
+    const readinessCtx = await loadReadinessContextTx(tx, learnerId, now);
 
     const blockedConceptIds = new Set<string>();
     for (const row of misconceptionRows) {
@@ -598,6 +605,7 @@ export async function loadFrozenLearnerMemorySnapshot(
             misconceptionBlocked: blockedConceptIds.has(row.conceptId),
           }),
           dueAt: row.dueAt,
+          retrievability: r,
         };
       }),
     );
@@ -610,7 +618,16 @@ export async function loadFrozenLearnerMemorySnapshot(
         title: m.title,
         status: m.status,
         evidenceSource: m.evidenceSource,
+        observationCount: m.observationCount,
       })),
+      readiness: {
+        score: readinessCtx.snapshot.latestScore,
+        coverageLabel: readinessCtx.snapshot.coverage.label,
+        isStale: readinessCtx.snapshot.staleness.isStale,
+        staleReasons: readinessCtx.snapshot.staleness.reasons,
+        weakestDomain: readinessCtx.weakestDomain,
+        weakestScenario: readinessCtx.weakestScenario,
+      },
       recentSummaries: summaryRows.map((s) => ({
         scopeType: s.scopeType as TutorScopeType,
         lessonId: s.lessonId,

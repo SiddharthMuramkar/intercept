@@ -59,8 +59,12 @@
                     "message": "src/core/ must remain framework-free; use AuthPort instead of WorkOS SDK directly."
                   },
                   {
-                    "group": ["drizzle-orm", "drizzle-orm/*", "pg"],
-                    "message": "src/core/ must remain persistence-agnostic; keep SQL/Drizzle adapters under src/db/."
+                    "group": ["drizzle-orm", "drizzle-orm/*", "pg", "pg-boss"],
+                    "message": "src/core/ must remain persistence-agnostic; keep SQL/Drizzle/pg-boss adapters under src/db/ or src/worker/."
+                  },
+                  {
+                    "group": ["react", "react-dom", "react-dom/*", "server-only"],
+                    "message": "src/core/ must remain framework-free; do not import React or Next server-only guards."
                   },
                   {
                     "group": [
@@ -78,11 +82,38 @@
       }
     },
     {
+      "includes": ["src/widgets/**/*.ts", "src/widgets/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/curriculum/schema",
+                      "**/curriculum/schema*",
+                      "@/curriculum/keys/*",
+                      "@/curriculum/keys-loader",
+                      "**/curriculum/keys/**",
+                      "../keys/**",
+                      "../../keys/**",
+                      "../../../keys/**"
+                    ],
+                    "message": "Layer 1 key-isolation guard (ADR-0006): widgets must never import answer keys or curriculum/schema."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": [
         "src/components/**/*.ts",
         "src/components/**/*.tsx",
-        "src/widgets/**/*.ts",
-        "src/widgets/**/*.tsx",
         "src/curriculum/public/**/*.ts",
         "src/curriculum/public/**/*.tsx"
       ],

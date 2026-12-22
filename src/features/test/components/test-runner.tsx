@@ -63,7 +63,7 @@ export function TestRunner(props: TestRunnerProps) {
         body: JSON.stringify({ lessonId: props.lessonId }),
       });
       setSelected({});
-      setFlagged({});
+      setFlagged(Object.fromEntries(attempt.flaggedItemIds.map((id) => [id, true])));
       setIndex(0);
       setPhase({ kind: "active", attempt });
     } catch (cause) {
@@ -97,6 +97,29 @@ export function TestRunner(props: TestRunnerProps) {
       }
     },
     [selected, flagged],
+  );
+
+  const toggleFlag = useCallback(
+    async (attemptId: string, itemId: string) => {
+      const previous = flagged[itemId] === true;
+      const next = !previous;
+      setError(null);
+      setFlagged((prev) => ({ ...prev, [itemId]: next }));
+      try {
+        const updated = await request<{ flaggedItemIds: string[] }>(
+          `/api/tests/attempts/${attemptId}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ itemId, flagged: next }),
+          },
+        );
+        setFlagged(Object.fromEntries(updated.flaggedItemIds.map((id) => [id, true])));
+      } catch (cause) {
+        setFlagged((prev) => ({ ...prev, [itemId]: previous }));
+        setError(cause instanceof Error ? cause.message : "Could not save Flag for Review.");
+      }
+    },
+    [flagged],
   );
 
   return (
@@ -146,7 +169,7 @@ export function TestRunner(props: TestRunnerProps) {
           selected={selected}
           setSelected={setSelected}
           flagged={flagged}
-          setFlagged={setFlagged}
+          onToggleFlag={(itemId) => toggleFlag(phase.attempt.attemptId, itemId)}
           submitting={phase.kind === "submitting"}
           onSubmit={() => submit(phase.attempt)}
         />
@@ -166,7 +189,7 @@ function ActiveAttempt(props: {
   selected: Record<string, DisplayLetter>;
   setSelected: (next: Record<string, DisplayLetter>) => void;
   flagged: Record<string, boolean>;
-  setFlagged: (next: Record<string, boolean>) => void;
+  onToggleFlag: (itemId: string) => void;
   submitting: boolean;
   onSubmit: () => void;
 }) {
@@ -267,7 +290,7 @@ function ActiveAttempt(props: {
           <button
             type="button"
             aria-pressed={isFlagged}
-            onClick={() => props.setFlagged({ ...flagged, [item.itemId]: !isFlagged })}
+            onClick={() => props.onToggleFlag(item.itemId)}
             className="inline-flex min-h-[36px] items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] px-3 text-sm text-[var(--ink-secondary)] aria-pressed:border-[var(--accent-sand)] aria-pressed:text-[var(--accent-sand)]"
           >
             <Flag className="h-4 w-4" aria-hidden="true" />

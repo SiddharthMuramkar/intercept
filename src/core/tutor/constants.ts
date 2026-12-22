@@ -20,7 +20,8 @@ export const LITHOSAI_MAX_PRE_FIRST_CHUNK_RETRIES = 2 as const;
 export const LITHOSAI_RETRY_INITIAL_BACKOFF_MS = 500 as const;
 export const LITHOSAI_RETRY_WAIT_CAP_MS = 8_000 as const;
 export const LITHOSAI_MAX_RETRY_AFTER_MS = 60_000 as const;
-export const LITHOSAI_REQUEST_TIMEOUT_MS = 120_000 as const;
+export const LITHOSAI_TTFB_TIMEOUT_MS = 30_000 as const;
+export const LITHOSAI_REQUEST_TIMEOUT_MS = 180_000 as const;
 
 /** Tutor Session auto-compaction & rollover thresholds (ADR-0004). */
 export const TUTOR_ROLLOVER_PROMPT_TOKENS = 120_000 as const;

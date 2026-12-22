@@ -292,6 +292,10 @@ test.describe("Persistent AI Tutor E2E (hermetic LithosAI stub + real PG18)", ()
 
     const stub = await readStubState();
     expect(stub.requests).toHaveLength(1);
-    expect(stub.requests[0]?.body.tools).toBeUndefined();
+    const debriefTools = (
+      (stub.requests[0]?.body.tools ?? []) as Array<{ function?: { name?: string } }>
+    ).map((t) => t.function?.name);
+    expect(debriefTools).toEqual(["search_official_docs", "read_doc_page"]);
+    expect(debriefTools.some((n) => n?.startsWith("widget_"))).toBe(false);
   });
 });

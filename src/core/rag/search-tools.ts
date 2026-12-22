@@ -130,6 +130,12 @@ export interface LiveSearchQuotaDenial {
   readonly message: string;
 }
 
+export interface ParallelCallCompletedMeta {
+  readonly toolName: "search_official_docs" | "read_doc_page";
+  readonly resultCount?: number;
+  readonly urlCount?: number;
+}
+
 export interface TurnSearchExecutorOptions {
   readonly searchPort: SearchPort;
   readonly breaker?: CircuitBreaker;
@@ -140,7 +146,7 @@ export interface TurnSearchExecutorOptions {
   /** Optional per-Learner daily quota / global breaker gate checked before calling upstream. */
   readonly admitLiveCall?: () => Promise<LiveSearchAdmissionOutcome | LiveSearchQuotaDenial>;
   /** Optional callback fired after a successful upstream Parallel call for spend tracking. */
-  readonly onCallCompleted?: () => Promise<void> | void;
+  readonly onCallCompleted?: (meta: ParallelCallCompletedMeta) => Promise<void> | void;
 }
 
 const DEGRADED_FALLBACK_NOTICE: RetrievalFallbackNotice = {
@@ -267,7 +273,10 @@ export function createTurnSearchExecutor(options: TurnSearchExecutorOptions) {
           });
           breaker.recordSuccess();
           try {
-            await options.onCallCompleted?.();
+            await options.onCallCompleted?.({
+              toolName: "search_official_docs",
+              resultCount: response.results.length,
+            });
           } catch {
             // Spend bookkeeping never breaks a completed live search result.
           }
@@ -381,7 +390,10 @@ export function createTurnSearchExecutor(options: TurnSearchExecutorOptions) {
         // Per-URL extract errors are valid API responses, not upstream outages.
         breaker.recordSuccess();
         try {
-          await options.onCallCompleted?.();
+          await options.onCallCompleted?.({
+            toolName: "read_doc_page",
+            urlCount: allowed.length,
+          });
         } catch {
           // Spend bookkeeping never breaks a completed doc extract result.
         }

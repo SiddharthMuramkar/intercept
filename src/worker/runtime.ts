@@ -106,7 +106,7 @@ export async function startMemoryWorker(
 ): Promise<MemoryWorkerHandle> {
   const clock = options.clock ?? new SystemClock();
   const logger = options.logger ?? NOOP_LOGGER;
-  const retryLimit = options.extractionRetryLimit ?? 2;
+  const retryLimit = options.extractionRetryLimit ?? 5;
   const pollingIntervalSeconds = options.pollingIntervalSeconds ?? 2;
   const localConcurrency = options.localConcurrency ?? 4;
 

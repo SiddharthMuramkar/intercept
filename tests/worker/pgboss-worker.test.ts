@@ -31,7 +31,7 @@ function validExtractionJson(summary: string, misCode: string | null = "MIS-LOOP
       : [],
     episodes: [
       {
-        kind: "struggle",
+        kind: "confusion",
         conceptId: "d1.loop.stop_reason_control",
         misconceptionCode: misCode,
         summary: `Episode for: ${summary}`,

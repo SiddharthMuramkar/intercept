@@ -23,6 +23,7 @@ export interface InProgressAttemptView {
   readonly lessonId: string;
   readonly startedAt: string;
   readonly items: readonly TestItemView[];
+  readonly flaggedItemIds: readonly string[];
 }
 
 export interface MemoryReviewSummary {

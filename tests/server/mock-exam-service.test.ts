@@ -9,7 +9,12 @@ import { loadFullCurriculum } from "@/curriculum/keys-loader";
 import { MISCONCEPTIONS } from "@/curriculum/registries";
 import { type AppDb, createDbClient } from "@/db/client";
 import { resolveOrCreateLearner, withLearnerTx } from "@/db/rls";
-import { conceptReviewLog, learnerItemExposure, mockExamItems } from "@/db/schema";
+import {
+  conceptReviewLog,
+  learnerConceptState,
+  learnerItemExposure,
+  mockExamItems,
+} from "@/db/schema";
 import { syncCurriculumToDatabase } from "@/db/sync/curriculum-sync";
 import { createAssessmentCatalog } from "@/lib/assessment/catalog";
 import {
@@ -223,6 +228,9 @@ describe("mock-exam server service (real PG18)", () => {
     expect(abandoned.status).toBe("abandoned");
     expect(abandoned.report.scoreCorrect).toBe(0);
     expect(abandoned.report.unansweredCount).toBe(60);
+    expect(abandoned.readiness.weightedRetention).toBeNull();
+    expect(abandoned.readiness.staleness.isStale).toBe(false);
+    expect(abandoned.readiness.staleness.reasons).toEqual([]);
     const reviews2 = await withLearnerTx(appDb, learner2, (tx) =>
       tx.select().from(conceptReviewLog),
     );
@@ -279,7 +287,9 @@ describe("mock-exam server service (real PG18)", () => {
     expect(s2.mode).toBe("strict");
     const s2Report = await answerAllAndSubmit(s2.sessionId, 0.8);
     expect(s2Report.readiness.coverage.state).toBe("verified");
-    expect(s2Report.readiness.coverage.label).toBe("All 6 Exam Scenarios verified");
+    expect(s2Report.readiness.coverage.label).toBe(
+      "All 6 Exam Scenarios verified (120 unseen items)",
+    );
     const s2Score = s2Report.readiness.latestScore ?? -1;
     expect(s2Score).toBeGreaterThan(s1Score);
 
@@ -345,5 +355,108 @@ describe("mock-exam server service (real PG18)", () => {
     await expect(startMockExam(deps, { learnerId })).rejects.toMatchObject({
       code: "insufficient_mock_bank",
     });
+  });
+
+  it("computes prior seenScenariosByConcept so Strict Mock only grants Easy transfer on novel Exam Scenarios", async () => {
+    const learnerId = await createLearner("novel_scenario_transfer");
+    const clock = new VirtualClock(new Date("2026-12-10T10:00:00Z"));
+    const deps = { db: appDb, clock, catalog, newSeed: makeSeedGenerator() };
+    const started = await startMockExam(deps, { learnerId });
+
+    const assigned = await withLearnerTx(appDb, learnerId, (tx) =>
+      tx.select().from(mockExamItems).where(eq(mockExamItems.mockSessionId, started.sessionId)),
+    );
+    const sameTarget = assigned.find((r) => r.position === 1);
+    const novelTarget = assigned.find((r) => {
+      if (r.position === 1) return false;
+      const k1 = sameTarget ? keyByItemId.get(sameTarget.itemId) : undefined;
+      const k2 = keyByItemId.get(r.itemId);
+      return k1 && k2 && k2.primaryConceptId !== k1.primaryConceptId;
+    });
+    if (!sameTarget || !novelTarget) throw new Error("Missing distinct-concept mock items");
+    const sameKey = keyByItemId.get(sameTarget.itemId);
+    const novelKey = keyByItemId.get(novelTarget.itemId);
+    if (!sameKey || !novelKey) throw new Error("Missing mock keys");
+
+    const allFixture = loadMockExamFixture120().publicItems;
+    const priorSameItem = allFixture.find(
+      (i) => i.itemId !== sameTarget.itemId && i.scenarioId === sameTarget.scenarioId,
+    );
+    const priorNovelItem = allFixture.find(
+      (i) => i.itemId !== novelTarget.itemId && i.scenarioId !== novelTarget.scenarioId,
+    );
+    if (!priorSameItem || !priorNovelItem) throw new Error("Missing prior fixture items");
+
+    const priorAt = new Date("2026-12-08T10:00:00Z");
+    await withLearnerTx(appDb, learnerId, async (tx) => {
+      for (const [conceptId, sourceItemId] of [
+        [sameKey.primaryConceptId, priorSameItem.itemId],
+        [novelKey.primaryConceptId, priorNovelItem.itemId],
+      ] as const) {
+        await tx
+          .insert(learnerConceptState)
+          .values({
+            learnerId,
+            conceptId,
+            reps: 1,
+            stability: 2,
+            stabilityFast: 2,
+            difficulty: 5,
+            accuracyEma: 1,
+            dueAt: clock.now(),
+            lastReviewAt: priorAt,
+          })
+          .onConflictDoNothing();
+        await tx.insert(conceptReviewLog).values({
+          learnerId,
+          conceptId,
+          sourceItemId,
+          sourcePool: "mock",
+          role: "primary",
+          rating: 3,
+          isCorrect: true,
+          fastOnly: false,
+          elapsedDays: 0,
+          stabilityBefore: 0,
+          stabilityAfter: 2,
+          stabilityFastBefore: 0,
+          stabilityFastAfter: 2,
+          dueAfter: clock.now(),
+          reviewedAt: priorAt,
+        });
+      }
+    });
+
+    const letters = ["A", "B", "C", "D"] as const;
+    for (const [row, key] of [
+      [sameTarget, sameKey],
+      [novelTarget, novelKey],
+    ] as const) {
+      await getMockExamItem(deps, {
+        learnerId,
+        sessionId: started.sessionId,
+        position: row.position,
+      });
+      const order = row.optionOrder as readonly ("A" | "B" | "C" | "D")[];
+      const displayChoice = letters[order.indexOf(key.correctOption)] ?? "A";
+      await saveMockExamAnswer(deps, {
+        learnerId,
+        sessionId: started.sessionId,
+        position: row.position,
+        selectedDisplay: displayChoice,
+        flagged: false,
+      });
+    }
+
+    await submitMockExam(deps, { learnerId, sessionId: started.sessionId, mode: "submit" });
+    const logs = await withLearnerTx(appDb, learnerId, (tx) =>
+      tx.select().from(conceptReviewLog).where(eq(conceptReviewLog.attemptId, started.sessionId)),
+    );
+    const sameLog = logs.find((l) => l.sourceItemId === sameTarget.itemId && l.role === "primary");
+    const novelLog = logs.find(
+      (l) => l.sourceItemId === novelTarget.itemId && l.role === "primary",
+    );
+    expect(sameLog?.rating).toBe(3); // Same scenario -> Good, NOT Easy transfer
+    expect(novelLog?.rating).toBe(4); // Novel scenario -> Easy transfer
   });
 });

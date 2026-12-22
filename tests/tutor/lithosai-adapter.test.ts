@@ -569,4 +569,37 @@ describe("LithosAI TutorModelPort adapter (real local HTTP SSE server)", () => {
     expect(result.ttfbMs).toBeGreaterThanOrEqual(0);
     expect(result.ttltMs).toBeGreaterThanOrEqual(result.ttfbMs);
   });
+
+  it("uses 30s TTFB / 180s total defaults and classifies TTFB stalls as retryable timeout errors", async () => {
+    const constants = await import("@/core/tutor/constants");
+    expect(constants.LITHOSAI_TTFB_TIMEOUT_MS).toBe(30_000);
+    expect(constants.LITHOSAI_REQUEST_TIMEOUT_MS).toBe(180_000);
+
+    const server = await startFakeLithosServer((_req, _raw, res) => {
+      startSseResponse(res);
+      res.flushHeaders();
+      // Hold stream silent past the short test TTFB ceiling.
+      setTimeout(() => {
+        if (!res.writableEnded) res.end();
+      }, 500);
+    });
+    servers.push(server);
+
+    const adapter = createLithosAiAdapter({
+      apiKey: "sk-test-local",
+      baseUrl: server.baseUrl,
+      timeoutMs: 2_000,
+      ttfbTimeoutMs: 60,
+      maxPreFirstChunkRetries: 0,
+    });
+
+    await expect(
+      collectEvents(
+        adapter.streamCompletion({
+          messages: [{ role: "user", content: "hang" }],
+          maxCompletionTokens: 16_384,
+        }),
+      ),
+    ).rejects.toMatchObject({ kind: "timeout", retryable: true });
+  });
 });

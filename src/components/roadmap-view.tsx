@@ -1,6 +1,8 @@
 import { ArrowRight, ArrowUpRight, BookOpen, CheckCircle2, Circle, Layers } from "lucide-react";
 import Link from "next/link";
 import type { UpNextCard } from "@/core/memory/up-next-ranker";
+import { READINESS_DISCLAIMER } from "@/core/mock-exam/constants";
+import type { ReadinessSnapshot } from "@/core/mock-exam/scoring";
 import {
   CCAR_F_EXAM_GUIDE_PDF_URL,
   CCAR_F_EXAM_SPECS,
@@ -10,9 +12,15 @@ import {
 interface RoadmapViewProps {
   overview: RoadmapOverview;
   upNextCards?: readonly UpNextCard[];
+  readiness?: ReadinessSnapshot;
 }
 
-export function RoadmapView({ overview, upNextCards = [] }: RoadmapViewProps) {
+export function RoadmapView({ overview, upNextCards = [], readiness }: RoadmapViewProps) {
+  const hasStrictSitting = readiness !== undefined && readiness.latestScore !== null;
+  const readinessDisclaimer = readiness?.disclaimer ?? READINESS_DISCLAIMER;
+  const trendText = readiness?.trend
+    ? `${readiness.trend.delta > 0 ? "+" : ""}${readiness.trend.delta} vs prior Strict Mock`
+    : null;
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 space-y-8">
       {/* Hero & Blueprint Orientation */}
@@ -86,8 +94,26 @@ export function RoadmapView({ overview, upNextCards = [] }: RoadmapViewProps) {
             <div className="font-metrics text-[11px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
               Simulated Readiness
             </div>
-            <div className="font-metrics mt-1 text-sm text-[var(--ink-secondary)]">
-              Unverified · Mock Exam
+            <div
+              data-testid="roadmap-readiness-stat"
+              className="font-metrics mt-1 flex flex-wrap items-center gap-1.5 text-sm text-[var(--ink-secondary)]"
+            >
+              {hasStrictSitting ? (
+                <>
+                  <span className="text-[var(--accent-sand)]">{readiness.latestScore}</span>
+                  <span className="text-xs text-[var(--ink-muted)]">/ 1,000</span>
+                  {readiness.staleness.isStale ? (
+                    <span
+                      data-testid="roadmap-readiness-stale-badge"
+                      className="rounded-[var(--radius-sm)] border border-[var(--status-amber)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--status-amber)]"
+                    >
+                      {readiness.staleness.badgeLabel ?? "Stale"}
+                    </span>
+                  ) : null}
+                </>
+              ) : (
+                <span>Unverified · Mock Exam</span>
+              )}
             </div>
           </div>
         </div>
@@ -289,16 +315,61 @@ export function RoadmapView({ overview, upNextCards = [] }: RoadmapViewProps) {
           </div>
         )}
 
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-1.5">
-          <div className="font-metrics text-xs uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-            Simulated Readiness Score
+        <div
+          data-testid="roadmap-readiness-card"
+          className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="font-metrics text-xs uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+              Simulated Readiness Score
+            </div>
+            {readiness?.staleness.isStale ? (
+              <span
+                data-testid="roadmap-readiness-card-stale-badge"
+                className="font-metrics rounded-[var(--radius-sm)] border border-[var(--status-amber)] px-2 py-0.5 text-[11px] text-[var(--status-amber)]"
+              >
+                {readiness.staleness.badgeLabel ?? "Stale"}
+              </span>
+            ) : null}
           </div>
-          <p className="text-sm text-[var(--ink-primary)]">
-            Unverified — take a Strict Mock Exam (60 unseen items, 120 minutes) when ready.
-          </p>
-          <p className="text-xs leading-[1.55] text-[var(--ink-muted)]">
-            Readiness estimates derive strictly from uncontaminated Strict Mock Exams and remain
-            separate from continuous practice mastery and official Pearson VUE equating.
+          {hasStrictSitting ? (
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span
+                  data-testid="roadmap-readiness-score"
+                  className="font-metrics text-2xl text-[var(--accent-sand)]"
+                >
+                  {readiness.latestScore} / 1,000
+                </span>
+                <span
+                  data-testid="roadmap-readiness-coverage"
+                  className="font-metrics text-xs text-[var(--ink-secondary)]"
+                >
+                  {readiness.coverage.label}
+                </span>
+                {trendText ? (
+                  <span
+                    data-testid="roadmap-readiness-trend"
+                    className="font-metrics text-xs text-[var(--ink-muted)]"
+                  >
+                    {trendText}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <p
+              data-testid="roadmap-readiness-coverage"
+              className="text-sm text-[var(--ink-primary)]"
+            >
+              {readiness?.coverage.label ?? "Unverified — take a Strict Mock Exam"}
+            </p>
+          )}
+          <p
+            data-testid="roadmap-readiness-disclaimer"
+            className="text-xs leading-[1.55] text-[var(--ink-muted)]"
+          >
+            {readinessDisclaimer}
           </p>
           <div className="pt-1">
             <Link

@@ -11,13 +11,7 @@ export const EXTRACTION_REASONING_PRUNE_AGE_MS = 24 * 60 * 60 * 1_000;
 export const EXTRACTION_MAX_EPISODES = 6 as const;
 export const EXTRACTION_MAX_EXCERPT_CHARS = 320 as const;
 
-export const EPISODE_KINDS = [
-  "struggle",
-  "breakthrough",
-  "misconception_hint",
-  "question",
-  "synthesis",
-] as const;
+export const EPISODE_KINDS = ["confusion", "breakthrough", "analogy_worked"] as const;
 export type EpisodeKind = (typeof EPISODE_KINDS)[number];
 
 export interface ExtractionTranscriptMessage {

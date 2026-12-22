@@ -395,7 +395,8 @@ describe("Test service on real PG18 (server-authoritative grading + Learner Memo
     const learner = await newLearner();
     // Same-sitting correct answers never count as remediation evidence for a trapped code.
     await run(learner, { [ITEM_1]: "B" });
-    expect(await misconceptionRow(learner, "MIS-LOOP-01")).toMatchObject({
+    const afterObserved = await misconceptionRow(learner, "MIS-LOOP-01");
+    expect(afterObserved).toMatchObject({
       status: "active",
       observationCount: 1,
     });
@@ -411,6 +412,8 @@ describe("Test service on real PG18 (server-authoritative grading + Learner Memo
     const done = await misconceptionRow(learner, "MIS-LOOP-01");
     expect(done?.status).toBe("remediated");
     expect(done?.remediatedAt).not.toBeNull();
+    // Fix #13: remediated does NOT overwrite lastObservedAt!
+    expect(done?.lastObservedAt.getTime()).toBe(afterObserved?.lastObservedAt.getTime());
 
     clock.advanceMs(2 * DAY);
     await run(learner, { [ITEM_1]: "C" });
@@ -502,5 +505,54 @@ describe("Test service on real PG18 (server-authoritative grading + Learner Memo
     await expect(
       startTestAttempt(deps, { learnerId: bob, lessonId: "lesson-9-9" }),
     ).rejects.toMatchObject({ code: "lesson_has_no_test" });
+  });
+
+  it("uses topic6_synthesis reviewContext for Topic 6 lessons (Easy novel-scenario transfer)", async () => {
+    const learner = await newLearner();
+    const priorItem = data.items.find((i) => i.itemId === "item-mock-s6-h1-01");
+    if (!priorItem) throw new Error("Missing prior S6 mock item");
+    const conceptId = "d1.workflows.programmatic_prerequisite_gates";
+    const priorAt = new Date(clock.now().getTime() - 2 * DAY);
+
+    await withLearnerTx(app.db, learner, async (tx) => {
+      await tx.insert(learnerConceptState).values({
+        learnerId: learner,
+        conceptId,
+        reps: 1,
+        stability: 2,
+        stabilityFast: 2,
+        difficulty: 5,
+        accuracyEma: 1,
+        dueAt: clock.now(),
+        lastReviewAt: priorAt,
+      });
+      await tx.insert(conceptReviewLog).values({
+        learnerId: learner,
+        conceptId,
+        sourceItemId: priorItem.itemId,
+        sourcePool: "mock",
+        role: "primary",
+        rating: 3,
+        isCorrect: true,
+        fastOnly: false,
+        elapsedDays: 0,
+        stabilityBefore: 0,
+        stabilityAfter: 2,
+        stabilityFastBefore: 0,
+        stabilityFastAfter: 2,
+        dueAfter: clock.now(),
+        reviewedAt: priorAt,
+      });
+    });
+
+    const started = await startTestAttempt(deps, { learnerId: learner, lessonId: "lesson-6-1" });
+    const result = await submitTestAttempt(deps, {
+      learnerId: learner,
+      attemptId: started.attemptId,
+      answers: answers(started),
+    });
+    const conceptUpdate = result.memory.concepts.find((c) => c.conceptId === conceptId);
+    const review = conceptUpdate?.reviews.find((r) => r.itemId === "item-test-6-1-01");
+    expect(review?.rating).toBe(4);
   });
 });

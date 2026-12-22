@@ -1,0 +1,15 @@
+# =============================================================================
+# Intercept — Local Development Override (DO NOT USE IN PRODUCTION)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up postgres tei
+#
+# Binds PostgreSQL strictly to 127.0.0.1:5433 (never colliding with host 5432).
+# =============================================================================
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5433:5432"
+
+  tei:
+    ports:
+      - "127.0.0.1:8089:80"

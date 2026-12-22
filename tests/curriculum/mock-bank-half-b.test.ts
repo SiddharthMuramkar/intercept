@@ -347,4 +347,40 @@ describe("Strict Mock Exam Bank — Half B (Exam Scenarios 4–6)", () => {
     const report = verifyCurriculum(full, { release: false });
     expect(report.issues.filter((i) => i.severity === "error")).toEqual([]);
   });
+
+  it("combines with Half A (S1–S3) into the real 120-item production Mock Exam bank with 108 valid complementary pairings and zero duplicate IDs", async () => {
+    const full = await loadFullCurriculum();
+    const itemIds = full.items.map((item) => item.itemId);
+    expect(new Set(itemIds).size).toBe(itemIds.length);
+
+    const mockItems = full.items.filter(
+      (item) => item.pool === "mock" && item.status === "verified",
+    );
+    expect(mockItems).toHaveLength(120);
+
+    const descriptors: VerifiedMockItemDescriptor[] = mockItems.map((item) => {
+      const key = full.keyByItemId.get(item.itemId);
+      if (!key || !item.mockBlock) {
+        throw new Error(`Expected key and mockBlock for ${item.itemId}`);
+      }
+      return {
+        itemId: item.itemId,
+        scenarioId: item.scenarioId,
+        mockBlock: item.mockBlock,
+        examDomain: key.examDomain,
+      };
+    });
+
+    const simulation = simulateComplementaryMockPairings(descriptors);
+    expect(simulation.errors).toEqual([]);
+    expect(simulation.ok).toBe(true);
+    expect(simulation.validPairingCount).toBe(108);
+
+    const mockKeys = mockItems.map((item) => {
+      const k = full.keyByItemId.get(item.itemId);
+      if (!k) throw new Error(`Missing key for ${item.itemId}`);
+      return k;
+    });
+    expect(countDomains(mockKeys)).toEqual({ D1: 32, D2: 22, D3: 24, D4: 24, D5: 18 });
+  });
 });

@@ -7,6 +7,9 @@ import { itemKeys as drillSeedItemKeys } from "@/curriculum/keys/drills/seed";
 import { itemKeys as mockS1ItemKeys } from "@/curriculum/keys/mocks/s1";
 import { itemKeys as mockS2ItemKeys } from "@/curriculum/keys/mocks/s2";
 import { itemKeys as mockS3ItemKeys } from "@/curriculum/keys/mocks/s3";
+import { itemKeys as mockS4ItemKeys } from "@/curriculum/keys/mocks/s4";
+import { itemKeys as mockS5ItemKeys } from "@/curriculum/keys/mocks/s5";
+import { itemKeys as mockS6ItemKeys } from "@/curriculum/keys/mocks/s6";
 import { itemKeys as lesson11ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-1";
 import { itemKeys as lesson12ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-2";
 import { itemKeys as lesson13ItemKeys } from "@/curriculum/keys/tests/topic-1-agentic-architecture/lesson-1-3";
@@ -51,6 +54,9 @@ import { publicItems as drillSeedPublicItems } from "@/curriculum/public/items/d
 import { publicItems as mockS1PublicItems } from "@/curriculum/public/items/mocks/s1";
 import { publicItems as mockS2PublicItems } from "@/curriculum/public/items/mocks/s2";
 import { publicItems as mockS3PublicItems } from "@/curriculum/public/items/mocks/s3";
+import { publicItems as mockS4PublicItems } from "@/curriculum/public/items/mocks/s4";
+import { publicItems as mockS5PublicItems } from "@/curriculum/public/items/mocks/s5";
+import { publicItems as mockS6PublicItems } from "@/curriculum/public/items/mocks/s6";
 import { publicItems as lesson11PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-1";
 import { publicItems as lesson12PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-2";
 import { publicItems as lesson13PublicItems } from "@/curriculum/public/items/tests/topic-1-agentic-architecture/lesson-1-3";
@@ -105,6 +111,9 @@ export const REGISTERED_PUBLIC_ITEM_SETS: readonly (readonly unknown[])[] = [
   mockS1PublicItems,
   mockS2PublicItems,
   mockS3PublicItems,
+  mockS4PublicItems,
+  mockS5PublicItems,
+  mockS6PublicItems,
   lesson11PublicItems,
   lesson12PublicItems,
   lesson13PublicItems,
@@ -150,6 +159,9 @@ export const REGISTERED_KEY_SETS: readonly (readonly unknown[])[] = [
   mockS1ItemKeys,
   mockS2ItemKeys,
   mockS3ItemKeys,
+  mockS4ItemKeys,
+  mockS5ItemKeys,
+  mockS6ItemKeys,
   lesson11ItemKeys,
   lesson12ItemKeys,
   lesson13ItemKeys,

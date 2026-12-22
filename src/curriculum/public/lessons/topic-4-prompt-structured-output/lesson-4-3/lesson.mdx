@@ -1,0 +1,19 @@
+## What JSON Schema Guarantees — and What It Does Not
+
+In CCAR-F v1.2 Task 4.3, pairing `tool_use` with a strict JSON Schema (<WidgetRef kind="node" id="node_schema_gate">JSON Schema Gate</WidgetRef>) eliminates **syntax errors**: missing required keys, wrong primitive types, and unparseable markdown prose. It does **not** eliminate **semantic errors**—swapped values, hallucinated placeholders, or line items whose sum contradicts the stated total.
+
+### 1. Force Structured Extraction (Exam Canon)
+
+Leaving `tool_choice` at `"auto"` (<WidgetRef kind="node" id="node_extract">tool_use Extract</WidgetRef>) lets Claude answer in plain prose instead of invoking your extraction tool. In CCAR-F v1.2, forcing `tool_choice: "any"` or a named tool (`{"type": "tool", "name": "..."}`) guarantees structured output emission (see the **Runtime Note** below for native `output_config.format` on newer Claude 5.x/5.5 models).
+
+### 2. Make Potentially Absent Fields Nullable
+
+Marking `po_number` as a non-null required string on a sparse vendor note **forces Claude to fabricate a plausible value** just to satisfy the schema. Declare potentially absent fields as nullable (`["string", "null"]`, <WidgetRef kind="lines" fileId="invoice-schema.json" startLine={5} endLine={5}>nullable po_number</WidgetRef>) and instruct the model to return `null` when the source omits the fact.
+
+### 3. Add Extensible Ambiguity Escape Hatches
+
+Closed enums force inaccurate guesses whenever a novel fee or document category appears. Include `"unclear"` or `"other"` paired with a nullable `category_detail` string (<WidgetRef kind="lines" fileId="invoice-schema.json" startLine={6} endLine={7}>extensible enum</WidgetRef>), and pair prompt normalization rules so formatting variants collapse consistently.
+
+### Break/Fix Challenge
+
+Load <WidgetRef kind="preset" presetId="broken">Broken State</WidgetRef>, test both the **Sparse Note** and **Math Mismatch** documents, and repair all four schema safeguards (or inspect <WidgetRef kind="preset" presetId="reference_fix">Reference Fix</WidgetRef>).

@@ -1,3 +1,7 @@
+## Git branches
+
+When the user asks for a new branch, create the Git branch and check it out in a new worktree under the repository root’s `.worktrees/` directory.
+
 ## Agent skills
 
 ### Issue tracker

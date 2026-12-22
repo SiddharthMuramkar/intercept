@@ -1,5 +1,5 @@
 {
-  "id": "831fc088-f53a-4c3c-96f3-874bfc194f7f",
+  "id": "729a28f8-0446-4da0-8300-6d32c5d04e2f",
   "prevId": "57d24d52-795a-4dd9-8016-e94482f5d924",
   "version": "7",
   "dialect": "postgresql",
@@ -1517,353 +1517,313 @@
       },
       "isRLSEnabled": false
     },
-    "public.scenario_drill_answers": {
-      "name": "scenario_drill_answers",
+    "public.rag_chunks": {
+      "name": "rag_chunks",
       "schema": "",
       "columns": {
-        "drill_id": {
-          "name": "drill_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "learner_id": {
-          "name": "learner_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "selected_display": {
-          "name": "selected_display",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "selected_option": {
-          "name": "selected_option",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_correct": {
-          "name": "is_correct",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "flagged": {
-          "name": "flagged",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "rating": {
-          "name": "rating",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_novel_transfer": {
-          "name": "is_novel_transfer",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "fast_only": {
-          "name": "fast_only",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "memory_summary": {
-          "name": "memory_summary",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "answered_at": {
-          "name": "answered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "scenario_drill_answers_learner_drill_idx": {
-          "name": "scenario_drill_answers_learner_drill_idx",
-          "columns": [
-            {
-              "expression": "learner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "drill_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "scenario_drill_answers_drill_id_scenario_drills_drill_id_fk": {
-          "name": "scenario_drill_answers_drill_id_scenario_drills_drill_id_fk",
-          "tableFrom": "scenario_drill_answers",
-          "tableTo": "scenario_drills",
-          "columnsFrom": [
-            "drill_id"
-          ],
-          "columnsTo": [
-            "drill_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "scenario_drill_answers_learner_id_learners_learner_id_fk": {
-          "name": "scenario_drill_answers_learner_id_learners_learner_id_fk",
-          "tableFrom": "scenario_drill_answers",
-          "tableTo": "learners",
-          "columnsFrom": [
-            "learner_id"
-          ],
-          "columnsTo": [
-            "learner_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "scenario_drill_answers_item_id_assessment_items_item_id_fk": {
-          "name": "scenario_drill_answers_item_id_assessment_items_item_id_fk",
-          "tableFrom": "scenario_drill_answers",
-          "tableTo": "assessment_items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "item_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "scenario_drill_answers_drill_id_item_id_pk": {
-          "name": "scenario_drill_answers_drill_id_item_id_pk",
-          "columns": [
-            "drill_id",
-            "item_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "scenario_drill_answers_option_check": {
-          "name": "scenario_drill_answers_option_check",
-          "value": "\"scenario_drill_answers\".\"selected_option\" IN ('A','B','C','D')"
-        },
-        "scenario_drill_answers_display_check": {
-          "name": "scenario_drill_answers_display_check",
-          "value": "\"scenario_drill_answers\".\"selected_display\" IN ('A','B','C','D')"
-        },
-        "scenario_drill_answers_rating_check": {
-          "name": "scenario_drill_answers_rating_check",
-          "value": "\"scenario_drill_answers\".\"rating\" BETWEEN 1 AND 4"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.scenario_drills": {
-      "name": "scenario_drills",
-      "schema": "",
-      "columns": {
-        "drill_id": {
-          "name": "drill_id",
-          "type": "uuid",
+        "id": {
+          "name": "id",
+          "type": "bigserial",
           "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "learner_id": {
-          "name": "learner_id",
-          "type": "uuid",
-          "primaryKey": false,
           "notNull": true
         },
-        "mode": {
-          "name": "mode",
+        "source_kind": {
+          "name": "source_kind",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "target_count": {
-          "name": "target_count",
-          "type": "smallint",
+        "source_key": {
+          "name": "source_key",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "item_count": {
-          "name": "item_count",
-          "type": "smallint",
+        "doc_version": {
+          "name": "doc_version",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "filter_scenario": {
-          "name": "filter_scenario",
+        "is_latest": {
+          "name": "is_latest",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "filter_domain": {
-          "name": "filter_domain",
+        "license": {
+          "name": "license",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attribution": {
+          "name": "attribution",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exam_domain": {
+          "name": "exam_domain",
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
         },
-        "status": {
-          "name": "status",
+        "task_statement": {
+          "name": "task_statement",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "heading_path": {
+          "name": "heading_path",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'in_progress'"
+          "default": "''"
         },
-        "item_ids": {
-          "name": "item_ids",
+        "context_prefix": {
+          "name": "context_prefix",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_identifiers": {
+          "name": "code_identifiers",
           "type": "text[]",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "'{}'::text[]"
         },
-        "option_orders": {
-          "name": "option_orders",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pace_timer_seconds": {
-          "name": "pace_timer_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "blueprint_version": {
-          "name": "blueprint_version",
+        "code_id_text": {
+          "name": "code_id_text",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'1.2'"
+          "default": "''"
         },
-        "answered_count": {
-          "name": "answered_count",
-          "type": "smallint",
+        "fts_en": {
+          "name": "fts_en",
+          "type": "tsvector",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": false,
+          "generated": {
+            "as": "to_tsvector('english', coalesce(\"title\", '') || ' ' || coalesce(\"heading_path\", '') || ' ' || coalesce(\"context_prefix\", '') || ' ' || \"body\")",
+            "type": "stored"
+          }
         },
-        "correct_count": {
-          "name": "correct_count",
-          "type": "smallint",
+        "fts_code": {
+          "name": "fts_code",
+          "type": "tsvector",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": false,
+          "generated": {
+            "as": "to_tsvector('simple', coalesce(\"code_id_text\", ''))",
+            "type": "stored"
+          }
         },
-        "started_at": {
-          "name": "started_at",
+        "embedding": {
+          "name": "embedding",
+          "type": "halfvec(1024)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "embedding_model": {
+          "name": "embedding_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verified_at": {
+          "name": "verified_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fetched_at": {
+          "name": "fetched_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
         },
-        "completed_at": {
-          "name": "completed_at",
+        "updated_at": {
+          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "scenario_drills_learner_started_idx": {
-          "name": "scenario_drills_learner_started_idx",
+        "rag_chunks_emb_hnsw": {
+          "name": "rag_chunks_emb_hnsw",
           "columns": [
             {
-              "expression": "learner_id",
+              "expression": "embedding",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "halfvec_cosine_ops"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"rag_chunks\".\"is_latest\" = true AND \"rag_chunks\".\"embedding\" IS NOT NULL",
+          "concurrently": false,
+          "method": "hnsw",
+          "with": {
+            "m": 16,
+            "ef_construction": 64
+          }
+        },
+        "rag_chunks_fts_en_gin": {
+          "name": "rag_chunks_fts_en_gin",
+          "columns": [
+            {
+              "expression": "fts_en",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"rag_chunks\".\"is_latest\" = true",
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "rag_chunks_fts_code_gin": {
+          "name": "rag_chunks_fts_code_gin",
+          "columns": [
+            {
+              "expression": "fts_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"rag_chunks\".\"is_latest\" = true",
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "rag_chunks_code_trgm": {
+          "name": "rag_chunks_code_trgm",
+          "columns": [
+            {
+              "expression": "code_id_text",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"rag_chunks\".\"is_latest\" = true",
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "rag_chunks_source_latest_idx": {
+          "name": "rag_chunks_source_latest_idx",
+          "columns": [
+            {
+              "expression": "source_kind",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "started_at",
+              "expression": "source_key",
               "isExpression": false,
-              "asc": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doc_version",
+              "isExpression": false,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
+          "where": "\"rag_chunks\".\"is_latest\" = true",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "rag_chunks_domain_idx": {
+          "name": "rag_chunks_domain_idx",
+          "columns": [
+            {
+              "expression": "exam_domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_statement",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"rag_chunks\".\"is_latest\" = true",
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
-      "foreignKeys": {
-        "scenario_drills_learner_id_learners_learner_id_fk": {
-          "name": "scenario_drills_learner_id_learners_learner_id_fk",
-          "tableFrom": "scenario_drills",
-          "tableTo": "learners",
-          "columnsFrom": [
-            "learner_id"
-          ],
-          "columnsTo": [
-            "learner_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "rag_chunks_source_version_hash_unique": {
+          "name": "rag_chunks_source_version_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "source_key",
+            "doc_version",
+            "content_hash"
+          ]
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "scenario_drills_mode_check": {
-          "name": "scenario_drills_mode_check",
-          "value": "\"scenario_drills\".\"mode\" IN ('quick_5', 'full_15')"
+        "rag_chunks_source_kind_check": {
+          "name": "rag_chunks_source_kind_check",
+          "value": "\"rag_chunks\".\"source_kind\" IN ('exam_guide', 'cached_official_docs', 'lesson_prose', 'runtime_note', 'misconception')"
         },
-        "scenario_drills_target_count_check": {
-          "name": "scenario_drills_target_count_check",
-          "value": "\"scenario_drills\".\"target_count\" IN (5, 15)"
-        },
-        "scenario_drills_item_count_check": {
-          "name": "scenario_drills_item_count_check",
-          "value": "\"scenario_drills\".\"item_count\" BETWEEN 1 AND 15"
-        },
-        "scenario_drills_filter_scenario_check": {
-          "name": "scenario_drills_filter_scenario_check",
-          "value": "\"scenario_drills\".\"filter_scenario\" IS NULL OR \"scenario_drills\".\"filter_scenario\" IN ('S1','S2','S3','S4','S5','S6')"
-        },
-        "scenario_drills_filter_domain_check": {
-          "name": "scenario_drills_filter_domain_check",
-          "value": "\"scenario_drills\".\"filter_domain\" IS NULL OR \"scenario_drills\".\"filter_domain\" BETWEEN 1 AND 5"
-        },
-        "scenario_drills_status_check": {
-          "name": "scenario_drills_status_check",
-          "value": "\"scenario_drills\".\"status\" IN ('in_progress', 'completed')"
-        },
-        "scenario_drills_pace_timer_check": {
-          "name": "scenario_drills_pace_timer_check",
-          "value": "\"scenario_drills\".\"pace_timer_seconds\" IS NULL OR \"scenario_drills\".\"pace_timer_seconds\" > 0"
+        "rag_chunks_exam_domain_check": {
+          "name": "rag_chunks_exam_domain_check",
+          "value": "\"rag_chunks\".\"exam_domain\" IS NULL OR \"rag_chunks\".\"exam_domain\" BETWEEN 1 AND 5"
         }
       },
       "isRLSEnabled": false
@@ -2460,18 +2420,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "drill_id": {
-          "name": "drill_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "drill_item_id": {
-          "name": "drill_item_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "mock_session_id": {
           "name": "mock_session_id",
           "type": "uuid",
@@ -2636,7 +2584,7 @@
       "checkConstraints": {
         "tutor_sessions_scope_type_check": {
           "name": "tutor_sessions_scope_type_check",
-          "value": "\"tutor_sessions\".\"scope_type\" IN ('lesson', 'test_debrief', 'drill_debrief', 'mock_debrief')"
+          "value": "\"tutor_sessions\".\"scope_type\" IN ('lesson', 'test_debrief', 'mock_debrief')"
         },
         "tutor_sessions_status_check": {
           "name": "tutor_sessions_status_check",

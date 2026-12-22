@@ -2,7 +2,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import type { AuthPort } from "@/core/ports/auth";
 import { type Clock, SystemClock } from "@/core/ports/clock";
+import type { SearchPort } from "@/core/ports/search";
 import type { TutorModelPort } from "@/core/ports/tutor-model";
+import type { CircuitBreaker } from "@/core/rag/circuit-breaker";
+import type { RagRetrieverPort } from "@/core/rag/types";
 import {
   createTutorSessionService,
   TutorServiceError,
@@ -53,6 +56,9 @@ export interface TutorHandlerDeps {
     drillId: string,
     itemId: string,
   ) => Promise<DrillDebriefTutorContext | null>;
+  readonly ragRetriever?: RagRetrieverPort;
+  readonly searchPort?: SearchPort | null;
+  readonly searchBreaker?: CircuitBreaker;
   readonly maxCompletionTokens?: number;
 }
 
@@ -121,6 +127,9 @@ function buildService(deps: TutorHandlerDeps) {
     hasActiveTestAttempt: deps.hasActiveTestAttempt,
     loadMemorySnapshot: (learnerId, now) =>
       loadFrozenLearnerMemorySnapshot(deps.db, learnerId, now),
+    ragRetriever: deps.ragRetriever,
+    searchPort: deps.searchPort,
+    searchBreaker: deps.searchBreaker,
     maxCompletionTokens: deps.maxCompletionTokens,
   });
 }

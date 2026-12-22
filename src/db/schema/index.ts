@@ -12,4 +12,5 @@ export {
   learnerMisconceptionEvents,
   learnerMisconceptions,
 } from "./memory";
+export { ragChunks } from "./rag";
 export { tutorMessages, tutorSessions } from "./tutor";

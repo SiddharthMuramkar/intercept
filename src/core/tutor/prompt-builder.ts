@@ -10,6 +10,7 @@
  */
 
 import type { TutorWireMessage } from "@/core/ports/tutor-model";
+import type { RagPromptChunk } from "@/core/rag/types";
 import type { WidgetStateSnapshot } from "@/widgets/contract";
 import type {
   MemoryStalenessBucket,
@@ -106,6 +107,7 @@ function formatUserTurnContent(
     readonly widgetSnapshot?: WidgetStateSnapshot | null;
     readonly escalatedFromSimplerView?: boolean;
     readonly modeHint?: TutorModeHint;
+    readonly ragChunks?: readonly RagPromptChunk[];
   },
 ): string {
   const tail: Record<string, unknown> = {};
@@ -117,6 +119,9 @@ function formatUserTurnContent(
   }
   if (options.widgetSnapshot) {
     tail.widgetStateSnapshot = options.widgetSnapshot;
+  }
+  if (options.ragChunks && options.ragChunks.length > 0) {
+    tail.retrievedDocs = options.ragChunks;
   }
   if (Object.keys(tail).length === 0) {
     return text;
@@ -146,6 +151,10 @@ export interface BuildTutorMessagesInput {
   readonly widgetSnapshot?: WidgetStateSnapshot | null;
   readonly escalatedFromSimplerView?: boolean;
   readonly modeHint?: TutorModeHint;
+  /** Ephemeral local Hybrid RAG excerpts injected strictly at the active Learner turn tail. */
+  readonly ragChunks?: readonly RagPromptChunk[];
+  /** When persisting the active turn mid-tool-loop, pins `ragChunks` to that exact turn index. */
+  readonly activeTurnHistoryIndex?: number;
 }
 
 export function buildTutorMessages(input: BuildTutorMessagesInput): TutorWireMessage[] {
@@ -169,13 +178,19 @@ export function buildTutorMessages(input: BuildTutorMessagesInput): TutorWireMes
     { role: "user", content: memoryParts.join("\n\n") },
   ];
 
-  for (const msg of input.history) {
+  for (let i = 0; i < input.history.length; i += 1) {
+    const msg = input.history[i];
+    if (!msg) continue;
     if (msg.role === "user") {
+      const attachActiveTail =
+        input.latestUserMessage === undefined && input.activeTurnHistoryIndex === i;
       messages.push({
         role: "user",
         content: formatUserTurnContent(msg.content ?? "", {
           widgetSnapshot: input.scopeType === "lesson" ? msg.widgetSnapshot : null,
           escalatedFromSimplerView: msg.escalatedFromSimplerView,
+          modeHint: attachActiveTail ? input.modeHint : undefined,
+          ragChunks: attachActiveTail ? input.ragChunks : undefined,
         }),
       });
     } else if (msg.role === "assistant") {
@@ -201,6 +216,7 @@ export function buildTutorMessages(input: BuildTutorMessagesInput): TutorWireMes
         widgetSnapshot: input.scopeType === "lesson" ? input.widgetSnapshot : null,
         escalatedFromSimplerView: input.escalatedFromSimplerView,
         modeHint: input.modeHint,
+        ragChunks: input.ragChunks,
       }),
     });
   }

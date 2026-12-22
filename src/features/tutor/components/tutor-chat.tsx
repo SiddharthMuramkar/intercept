@@ -2,6 +2,7 @@
 
 import { RotateCcw, Send, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RetrievalFallbackNotice, TutorCitation } from "@/core/rag/types";
 import type {
   PublicTutorMessage,
   PublicTutorSession,
@@ -10,6 +11,7 @@ import type {
 } from "@/core/tutor/types";
 import { consumeTutorSseStream } from "@/features/tutor/tutor-stream-client";
 import type { TutorWidgetCommand, WidgetStateSnapshot } from "@/widgets/contract";
+import { CitationBadges } from "./citation-badges";
 
 export type TutorChatScope =
   | { readonly scopeType: "lesson"; readonly lessonId: string }
@@ -27,6 +29,7 @@ interface ChatMessageItem {
   readonly content: string;
   readonly truncated?: boolean;
   readonly escalated?: boolean;
+  readonly citations?: readonly TutorCitation[];
 }
 
 interface RetryPayload {
@@ -79,6 +82,7 @@ export function TutorChat({
   } | null>(null);
   const [lastRetryPayload, setLastRetryPayload] = useState<RetryPayload | null>(null);
   const [rolloverNotice, setRolloverNotice] = useState<string | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<RetrievalFallbackNotice | null>(null);
   const [turnCount, setTurnCount] = useState(0);
   const [hydrated, setHydrated] = useState(false);
 
@@ -133,6 +137,7 @@ export function TutorChat({
                 content: m.content ?? "",
                 truncated: m.truncated,
                 escalated: m.escalatedFromSimplerView,
+                citations: m.citations ?? [],
               })),
           );
         }
@@ -157,6 +162,7 @@ export function TutorChat({
       abortRef.current = controller;
 
       setError(null);
+      setFallbackNotice(null);
       setStreaming(true);
       setStatusPhase("thinking");
       setLastRetryPayload(payload);
@@ -273,6 +279,16 @@ export function TutorChat({
                 onWidgetCommand(event.command);
               }
               break;
+            case "citations":
+              setFallbackNotice(event.fallbackNotice);
+              if (event.citations.length > 0) {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantLocalId ? { ...m, citations: event.citations } : m,
+                  ),
+                );
+              }
+              break;
             case "completed":
               setTurnCount(event.learnerTurnCount);
               if (event.truncated) {
@@ -357,6 +373,7 @@ export function TutorChat({
     setSessionId(null);
     setMessages([]);
     setRolloverNotice(null);
+    setFallbackNotice(null);
     setError(null);
     setTurnCount(0);
     setLastRetryPayload(null);
@@ -406,6 +423,9 @@ export function TutorChat({
                 : "Tutor"}
             </p>
             <div>{msg.content}</div>
+            {msg.role === "assistant" && msg.citations && msg.citations.length > 0 ? (
+              <CitationBadges citations={msg.citations} />
+            ) : null}
             {msg.truncated ? (
               <p className="mt-1.5 text-xs text-[var(--accent-sand)]">
                 Response reached the output cap.
@@ -424,6 +444,17 @@ export function TutorChat({
           </p>
         ) : null}
       </div>
+
+      {fallbackNotice ? (
+        <div
+          role="status"
+          data-testid="rag-fallback-notice"
+          data-fallback-scope={fallbackNotice.scope}
+          className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] leading-[1.45] text-[var(--ink-muted)]"
+        >
+          {fallbackNotice.message}
+        </div>
+      ) : null}
 
       {error ? (
         <div

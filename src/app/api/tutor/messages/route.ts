@@ -5,6 +5,11 @@ import { handleTutorMessagePost } from "@/lib/api/tutor-handler";
 import { hasActiveTestAttempt } from "@/lib/assessment/test-service";
 import { workosAuthAdapter } from "@/lib/auth/workos-adapter";
 import {
+  createRuntimeRagRetriever,
+  getRuntimeParallelSearchAdapter,
+  getSharedParallelBreaker,
+} from "@/lib/rag/runtime";
+import {
   getRuntimeLithosAiAdapter,
   resolveDrillDebriefTutorContext,
   resolveLessonTutorContext,
@@ -27,5 +32,8 @@ export async function POST(request: NextRequest) {
       resolveTestDebriefTutorContext(db, clock, learnerId, attemptId),
     resolveDrillDebriefContext: (learnerId, drillId, itemId) =>
       resolveDrillDebriefTutorContext(db, clock, learnerId, drillId, itemId),
+    ragRetriever: createRuntimeRagRetriever(db),
+    searchPort: getRuntimeParallelSearchAdapter(),
+    searchBreaker: getSharedParallelBreaker(),
   });
 }

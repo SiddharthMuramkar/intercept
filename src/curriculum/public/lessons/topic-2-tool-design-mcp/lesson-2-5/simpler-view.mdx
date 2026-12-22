@@ -1,0 +1,15 @@
+## Everyday Analogy: Library Index vs Reading Every Book
+
+You don't check out 500 books just to find who quoted one sentence.
+
+- **`Glob`** = check book titles/shelves (`**/*.test.tsx`).
+- **`Grep`** = search the index for a phrase or function name.
+- **`Read`** = open just the few pages you actually need.
+- **`Edit`** = replace one unique sentence; if that sentence repeats three times, **`Read` the whole page and `Write` it cleanly** instead of retrying `Edit` forever.
+
+## Quick Checklist
+
+1. Content/callers/error text → **`Grep`**.
+2. File paths/extensions → **`Glob`**.
+3. Non-unique `Edit` anchor → **`Read` + `Write`**.
+4. Wrapper modules → list all exported names first, then `Grep` each name.

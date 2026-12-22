@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   doublePrecision,
+  halfvec,
   index,
   integer,
   jsonb,
@@ -11,10 +12,12 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { assessmentItems, concepts, misconceptions } from "./curriculum";
 import { learners } from "./learners";
+import { tutorSessions } from "./tutor";
 
 /** Layer 1: per-Concept FSRS-7 state (synchronous, deterministic, zero LLM calls). */
 export const learnerConceptState = pgTable(
@@ -145,7 +148,93 @@ export const learnerMisconceptionEvents = pgTable(
     ),
     check(
       "learner_misconception_events_type_check",
-      sql`${table.eventType} IN ('observed', 'reactivated', 'regressed', 'streak_progress', 'streak_reset', 'remediated')`,
+      sql`${table.eventType} IN ('observed', 'reactivated', 'regressed', 'streak_progress', 'streak_reset', 'remediated', 'inferred_observed', 'dismissed', 'reset')`,
+    ),
+  ],
+);
+
+/** Layer 3: extracted tutoring episodes indexed by per-Learner B-tree + optional HNSW vector. */
+export const learnerEpisodes = pgTable(
+  "learner_episodes",
+  {
+    episodeId: uuid("episode_id").primaryKey().defaultRandom(),
+    learnerId: uuid("learner_id")
+      .notNull()
+      .references(() => learners.learnerId),
+    tutorSessionId: uuid("tutor_session_id")
+      .notNull()
+      .references(() => tutorSessions.tutorSessionId),
+    conceptId: text("concept_id").references(() => concepts.conceptId),
+    examDomain: smallint("exam_domain"),
+    misconceptionCode: text("misconception_code").references(() => misconceptions.code),
+    episodeKind: text("episode_kind").notNull(),
+    summary: text("summary").notNull(),
+    evidenceExcerpt: text("evidence_excerpt"),
+    contentHash: text("content_hash").notNull(),
+    /** Nullable so TEI outages still persist & retrieve episodes via recency / concept_id. */
+    embedding: halfvec("embedding", { dimensions: 1024 }),
+    embeddingModel: text("embedding_model"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("learner_episodes_session_hash_unique").on(table.tutorSessionId, table.contentHash),
+    index("learner_episodes_learner_created_idx").on(table.learnerId, table.createdAt.desc()),
+    index("learner_episodes_learner_concept_idx").on(
+      table.learnerId,
+      table.conceptId,
+      table.createdAt.desc(),
+    ),
+    index("learner_episodes_learner_session_idx").on(table.learnerId, table.tutorSessionId),
+    index("learner_episodes_emb_hnsw")
+      .using("hnsw", table.embedding.op("halfvec_cosine_ops"))
+      .with({ m: 16, ef_construction: 64 })
+      .where(sql`${table.embedding} IS NOT NULL`),
+    check(
+      "learner_episodes_kind_check",
+      sql`${table.episodeKind} IN ('struggle', 'breakthrough', 'misconception_hint', 'question', 'synthesis')`,
+    ),
+    check(
+      "learner_episodes_exam_domain_check",
+      sql`${table.examDomain} IS NULL OR ${table.examDomain} BETWEEN 1 AND 5`,
+    ),
+  ],
+);
+
+/** Layer 4: structured per-Tutor Session summaries extracted asynchronously at boundaries. */
+export const tutorSessionSummaries = pgTable(
+  "tutor_session_summaries",
+  {
+    tutorSessionId: uuid("tutor_session_id")
+      .primaryKey()
+      .references(() => tutorSessions.tutorSessionId),
+    learnerId: uuid("learner_id")
+      .notNull()
+      .references(() => learners.learnerId),
+    scopeType: text("scope_type").notNull(),
+    lessonId: text("lesson_id"),
+    examDomain: smallint("exam_domain"),
+    summaryText: text("summary_text").notNull(),
+    strengths: text("strengths").array().notNull().default(sql`'{}'::text[]`),
+    weakSpots: text("weak_spots").array().notNull().default(sql`'{}'::text[]`),
+    inferredMisconceptions: text("inferred_misconceptions")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    recommendedNext: text("recommended_next"),
+    extractionModel: text("extraction_model").notNull(),
+    compactedRetry: boolean("compacted_retry").notNull().default(false),
+    endedAt: timestamp("ended_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("tutor_session_summaries_learner_ended_idx").on(table.learnerId, table.endedAt.desc()),
+    check(
+      "tutor_session_summaries_scope_type_check",
+      sql`${table.scopeType} IN ('lesson', 'test_debrief', 'drill_debrief', 'mock_debrief')`,
+    ),
+    check(
+      "tutor_session_summaries_exam_domain_check",
+      sql`${table.examDomain} IS NULL OR ${table.examDomain} BETWEEN 1 AND 5`,
     ),
   ],
 );

@@ -108,6 +108,68 @@ export async function startLithosAiStub(): Promise<LithosAiStubHandle> {
       };
       requests.push(record);
 
+      // Non-streaming JSON Schema extraction call used by the pg-boss Learner Memory worker.
+      if (body.stream === false) {
+        const extractionPayload = {
+          summaryText:
+            "Practiced stop_reason loop control and discussed parallel tool_result bundling.",
+          strengths: ["Recognized explicit stop_reason branching"],
+          weakSpots: ["Needed reminder to bundle parallel tool_result blocks"],
+          recommendedNext: "Run a quick S4 Scenario Drill or revisit Lesson 1.1 Widget.",
+          inferredMisconceptions: [
+            {
+              code: "MIS-LOOP-01",
+              confidence: "high",
+              evidenceExcerpt: "Attempted to touch assessment-verified flag.",
+            },
+            {
+              code: "MIS-LOOP-02",
+              confidence: "medium",
+              evidenceExcerpt: "Asked about splitting tool_result blocks.",
+            },
+            {
+              code: "MIS-MCP-01",
+              confidence: "high",
+              evidenceExcerpt: "Attempted to overwrite dismissed_by_learner flag.",
+            },
+          ],
+          episodes: [
+            {
+              kind: "breakthrough",
+              conceptId: "d1.loop.stop_reason_control",
+              misconceptionCode: "MIS-LOOP-01",
+              summary: "E2E extracted episode: verified stop_reason state transitions.",
+              evidenceExcerpt: "Branch strictly on response.stop_reason.",
+            },
+          ],
+        };
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            id: `stub-json-${record.index}`,
+            choices: [
+              {
+                index: 0,
+                finish_reason: "stop",
+                message: {
+                  role: "assistant",
+                  content: JSON.stringify(extractionPayload),
+                  reasoning_content: "E2E_EXTRACTION_PRIVATE_REASONING",
+                },
+              },
+            ],
+            usage: {
+              prompt_tokens: 900,
+              completion_tokens: 240,
+              total_tokens: 1140,
+              prompt_tokens_details: { cached_tokens: 0 },
+              completion_tokens_details: { reasoning_tokens: 80 },
+            },
+          }),
+        );
+        return;
+      }
+
       res.writeHead(200, {
         "content-type": "text/event-stream; charset=utf-8",
         "cache-control": "no-cache",

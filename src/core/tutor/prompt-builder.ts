@@ -66,14 +66,32 @@ export function classifyStalenessBucket(dueAt: Date, now: Date): MemoryStaleness
   return "fresh";
 }
 
+export interface SessionSummarySnapshotInput {
+  readonly scopeType: TutorScopeType;
+  readonly lessonId: string | null;
+  readonly summaryText: string;
+  readonly recommendedNext: string | null;
+}
+
+export interface EpisodeSnapshotInput {
+  readonly kind: string;
+  readonly conceptId: string | null;
+  readonly summary: string;
+}
+
+const MAX_FROZEN_SUMMARIES = 3;
+const MAX_FROZEN_EPISODES = 4;
+
 /**
- * Produces a deterministic, byte-stable session-start Learner Memory snapshot (~300–600 tokens)
+ * Produces a deterministic, byte-stable session-start Learner Memory snapshot (~300–700 tokens)
  * with sorted keys and coarse `due_now | due_soon | fresh` staleness buckets (no exact timestamps).
  */
 export function buildFrozenLearnerMemorySnapshot(input: {
   readonly now: Date;
   readonly concepts: readonly ConceptMemorySnapshotInput[];
   readonly misconceptions: readonly MisconceptionMemorySnapshotInput[];
+  readonly recentSummaries?: readonly SessionSummarySnapshotInput[];
+  readonly relevantEpisodes?: readonly EpisodeSnapshotInput[];
 }): string {
   const sortedConcepts = [...input.concepts]
     .sort((a, b) => a.conceptId.localeCompare(b.conceptId))
@@ -95,10 +113,45 @@ export function buildFrozenLearnerMemorySnapshot(input: {
       title: m.title.slice(0, 120),
     }));
 
-  return JSON.stringify({
+  const sortedEpisodes = (input.relevantEpisodes ?? [])
+    .slice(0, MAX_FROZEN_EPISODES)
+    .map((ep) => ({
+      conceptId: ep.conceptId,
+      kind: ep.kind,
+      summary: ep.summary.slice(0, 160),
+    }))
+    .sort((a, b) =>
+      `${a.conceptId ?? ""}|${a.kind}|${a.summary}`.localeCompare(
+        `${b.conceptId ?? ""}|${b.kind}|${b.summary}`,
+      ),
+    );
+
+  const sortedSummaries = (input.recentSummaries ?? [])
+    .slice(0, MAX_FROZEN_SUMMARIES)
+    .map((s) => ({
+      lessonId: s.lessonId,
+      recommendedNext: s.recommendedNext ? s.recommendedNext.slice(0, 140) : null,
+      scopeType: s.scopeType,
+      summaryText: s.summaryText.slice(0, 220),
+    }))
+    .sort((a, b) =>
+      `${a.scopeType}|${a.lessonId ?? ""}|${a.summaryText}`.localeCompare(
+        `${b.scopeType}|${b.lessonId ?? ""}|${b.summaryText}`,
+      ),
+    );
+
+  const payload: Record<string, unknown> = {
     concepts: sortedConcepts,
-    misconceptions: sortedMisconceptions,
-  });
+  };
+  if (sortedEpisodes.length > 0) {
+    payload.episodes = sortedEpisodes;
+  }
+  payload.misconceptions = sortedMisconceptions;
+  if (sortedSummaries.length > 0) {
+    payload.recentSummaries = sortedSummaries;
+  }
+
+  return JSON.stringify(payload);
 }
 
 function formatUserTurnContent(

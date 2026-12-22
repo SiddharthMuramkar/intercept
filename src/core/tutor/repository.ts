@@ -72,6 +72,11 @@ export interface TutorSessionRepository {
   rolloverSessionAndPruneReasoning(
     input: RolloverTutorSessionInput,
   ): Promise<RolloverTutorSessionResult>;
+  closeOtherActiveLessonSessions?(
+    learnerId: string,
+    keepLessonId: string,
+    now: Date,
+  ): Promise<number>;
   pruneInactiveReasoning(learnerId: string, cutoff: Date, now: Date): Promise<number>;
 }
 

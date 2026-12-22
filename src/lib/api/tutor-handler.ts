@@ -22,6 +22,7 @@ import type { AppDb } from "@/db/client";
 import {
   createPostgresTutorRepository,
   loadFrozenLearnerMemorySnapshot,
+  type SessionExtractionEnqueueHook,
 } from "@/db/repositories/tutor-sessions";
 import { resolveVerifiedLearner } from "@/lib/auth/resolve-learner";
 import type { WidgetValidTargets } from "@/widgets/contract";
@@ -65,6 +66,7 @@ export interface TutorHandlerDeps {
   readonly searchPort?: SearchPort | null;
   readonly searchBreaker?: CircuitBreaker;
   readonly maxCompletionTokens?: number;
+  readonly enqueueExtraction?: SessionExtractionEnqueueHook;
 }
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -127,7 +129,9 @@ async function authenticate(deps: TutorHandlerDeps) {
 function buildService(deps: TutorHandlerDeps) {
   const clock = deps.clock ?? new SystemClock();
   return createTutorSessionService({
-    repo: createPostgresTutorRepository(deps.db),
+    repo: createPostgresTutorRepository(deps.db, {
+      enqueueExtraction: deps.enqueueExtraction,
+    }),
     model: deps.model,
     clock,
     hasActiveTestAttempt: deps.hasActiveTestAttempt,

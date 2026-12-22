@@ -1,0 +1,293 @@
+import { and, eq, sql } from "drizzle-orm";
+import { PgBoss } from "pg-boss";
+import {
+  EXTRACTION_IDLE_TIMEOUT_MS,
+  EXTRACTION_REASONING_PRUNE_AGE_MS,
+} from "@/core/memory/extraction";
+import { type Clock, SystemClock } from "@/core/ports/clock";
+import type { EmbeddingPort } from "@/core/ports/embedding";
+import type { TutorModelPort } from "@/core/ports/tutor-model";
+import type { AppDb } from "@/db/client";
+import { createPostgresTutorRepository } from "@/db/repositories/tutor-sessions";
+import { withLearnerTx } from "@/db/rls";
+import { tutorMessages, tutorSessions } from "@/db/schema";
+import { runSessionExtraction } from "./extraction-runner";
+import {
+  EXTRACTION_QUEUE,
+  ExtractionJobPayloadSchema,
+  enqueueSessionExtractionTx,
+  ensureWorkerQueues,
+  IDLE_SWEEP_QUEUE,
+  REASONING_PRUNE_QUEUE,
+} from "./queues";
+
+export interface MemoryWorkerLogger {
+  info(msg: string, fields?: Record<string, unknown>): void;
+  warn(msg: string, fields?: Record<string, unknown>): void;
+  error(msg: string, fields?: Record<string, unknown>): void;
+}
+
+export interface StartMemoryWorkerOptions {
+  readonly databaseUrl: string;
+  readonly db: AppDb;
+  readonly model: TutorModelPort;
+  readonly embeddingPort: EmbeddingPort | null;
+  readonly clock?: Clock;
+  readonly logger?: MemoryWorkerLogger;
+  readonly extractionModel?: string;
+  readonly pollingIntervalSeconds?: number;
+  readonly localConcurrency?: number;
+  readonly extractionRetryLimit?: number;
+  readonly extractionRetryDelaySeconds?: number;
+  readonly registerSchedules?: boolean;
+}
+
+export interface MemoryWorkerHandle {
+  readonly boss: PgBoss;
+  readonly runIdleSessionSweep: () => Promise<{
+    readonly scanned: number;
+    readonly queued: number;
+  }>;
+  readonly runReasoningPruneSweep: () => Promise<{
+    readonly learners: number;
+    readonly prunedSessions: number;
+  }>;
+  readonly stop: () => Promise<void>;
+}
+
+const NOOP_LOGGER: MemoryWorkerLogger = {
+  info() {},
+  warn() {},
+  error() {},
+};
+
+/**
+ * Starts the dedicated `pg-boss` v12 Learner Memory worker in its isolated `pgboss` schema.
+ *
+ * Guarantees:
+ * - `createSchema: false` (schema bootstrapped by migration 0016 / postgres init with least privilege).
+ * - `groupConcurrency: 1` per Learner so extractions for the same Learner serialize strictly.
+ * - `policy: "exclusive"` + `singletonKey = tutorSessionId` prevents duplicate session jobs.
+ * - Scheduled 10-minute idle-timeout sweep closes open sessions and enqueues extraction atomically.
+ * - Scheduled 24-hour `reasoning_content` inactivity pruner nulls stale traces under FORCE RLS.
+ */
+export async function startMemoryWorker(
+  options: StartMemoryWorkerOptions,
+): Promise<MemoryWorkerHandle> {
+  const clock = options.clock ?? new SystemClock();
+  const logger = options.logger ?? NOOP_LOGGER;
+  const retryLimit = options.extractionRetryLimit ?? 2;
+  const pollingIntervalSeconds = options.pollingIntervalSeconds ?? 2;
+  const localConcurrency = options.localConcurrency ?? 4;
+
+  const boss = new PgBoss({
+    connectionString: options.databaseUrl,
+    schema: "pgboss",
+    createSchema: false,
+    schedule: options.registerSchedules !== false,
+    supervise: true,
+    instanceName: "intercept-memory-worker",
+  });
+
+  boss.on("error", (err) => {
+    logger.error("pg-boss worker error", { err: err.message });
+  });
+  boss.on("warning", (warning) => {
+    logger.warn("pg-boss worker warning", { message: warning.message });
+  });
+
+  await boss.start();
+  await ensureWorkerQueues(boss, {
+    extractionRetryLimit: retryLimit,
+    extractionRetryDelaySeconds: options.extractionRetryDelaySeconds,
+  });
+
+  const tutorRepo = createPostgresTutorRepository(options.db);
+
+  const runIdleSessionSweep = async () => {
+    const now = clock.now();
+    const cutoff = new Date(now.getTime() - EXTRACTION_IDLE_TIMEOUT_MS);
+    const result = await options.db.execute<{
+      tutor_session_id: string;
+      learner_id: string;
+    }>(
+      sql`SELECT tutor_session_id, learner_id FROM list_idle_tutor_sessions_for_extraction(${cutoff.toISOString()}::timestamptz, 50)`,
+    );
+
+    let queued = 0;
+    for (const row of result.rows) {
+      const didQueue = await withLearnerTx(options.db, row.learner_id, async (tx) => {
+        const [session] = await tx
+          .select()
+          .from(tutorSessions)
+          .where(
+            and(
+              eq(tutorSessions.learnerId, row.learner_id),
+              eq(tutorSessions.tutorSessionId, row.tutor_session_id),
+            ),
+          )
+          .for("update")
+          .limit(1);
+
+        if (!session) {
+          return false;
+        }
+        if (
+          session.status !== "active" ||
+          session.extractionStatus !== "pending" ||
+          session.lastActivityAt >= cutoff
+        ) {
+          return false;
+        }
+
+        await tx
+          .update(tutorMessages)
+          .set({ reasoningContent: null })
+          .where(
+            and(
+              eq(tutorMessages.learnerId, row.learner_id),
+              eq(tutorMessages.tutorSessionId, row.tutor_session_id),
+            ),
+          );
+
+        await tx
+          .update(tutorSessions)
+          .set({
+            status: "closed",
+            closedAt: session.closedAt ?? now,
+            reasoningPrunedAt: session.reasoningPrunedAt ?? now,
+          })
+          .where(
+            and(
+              eq(tutorSessions.learnerId, row.learner_id),
+              eq(tutorSessions.tutorSessionId, row.tutor_session_id),
+            ),
+          );
+
+        const enq = await enqueueSessionExtractionTx(boss, tx, {
+          learnerId: row.learner_id,
+          tutorSessionId: row.tutor_session_id,
+          reason: "idle_timeout",
+        });
+        return enq.enqueued;
+      });
+      if (didQueue) {
+        queued += 1;
+      }
+    }
+
+    logger.info("Idle Tutor Session sweep complete", { scanned: result.rows.length, queued });
+    return { scanned: result.rows.length, queued };
+  };
+
+  const runReasoningPruneSweep = async () => {
+    const now = clock.now();
+    const cutoff = new Date(now.getTime() - EXTRACTION_REASONING_PRUNE_AGE_MS);
+    const result = await options.db.execute<{ learner_id: string }>(
+      sql`SELECT learner_id FROM list_learners_with_stale_reasoning(${cutoff.toISOString()}::timestamptz, 100)`,
+    );
+
+    let prunedSessions = 0;
+    for (const row of result.rows) {
+      prunedSessions += await tutorRepo.pruneInactiveReasoning(row.learner_id, cutoff, now);
+    }
+    logger.info("24h reasoning_content prune sweep complete", {
+      learners: result.rows.length,
+      prunedSessions,
+    });
+    return { learners: result.rows.length, prunedSessions };
+  };
+
+  await boss.work(
+    EXTRACTION_QUEUE,
+    {
+      batchSize: 1,
+      localConcurrency,
+      groupConcurrency: 1,
+      pollingIntervalSeconds,
+    },
+    async (jobs) => {
+      for (const job of jobs) {
+        const payload = ExtractionJobPayloadSchema.parse(job.data);
+        const isFinalAttempt = job.retryCount >= retryLimit;
+        logger.info("Running session extraction job", {
+          jobId: job.id,
+          tutorSessionId: payload.tutorSessionId,
+          learnerId: payload.learnerId,
+          reason: payload.reason,
+          retryCount: job.retryCount,
+        });
+
+        try {
+          const outcome = await runSessionExtraction(
+            {
+              db: options.db,
+              model: options.model,
+              embeddingPort: options.embeddingPort,
+              clock,
+              extractionModel: options.extractionModel,
+            },
+            {
+              learnerId: payload.learnerId,
+              tutorSessionId: payload.tutorSessionId,
+              markFailedOnError: isFinalAttempt,
+            },
+          );
+
+          logger.info("Session extraction job settled", {
+            jobId: job.id,
+            tutorSessionId: payload.tutorSessionId,
+            outcome: outcome.status,
+          });
+        } catch (error) {
+          logger.error("Session extraction job failed", {
+            jobId: job.id,
+            tutorSessionId: payload.tutorSessionId,
+            retryCount: job.retryCount,
+            isFinalAttempt,
+            err: error instanceof Error ? error.message : String(error),
+          });
+          throw error;
+        }
+      }
+    },
+  );
+
+  await boss.work(
+    IDLE_SWEEP_QUEUE,
+    {
+      batchSize: 1,
+      localConcurrency: 1,
+      pollingIntervalSeconds: Math.max(pollingIntervalSeconds, 2),
+    },
+    async () => {
+      await runIdleSessionSweep();
+    },
+  );
+
+  await boss.work(
+    REASONING_PRUNE_QUEUE,
+    {
+      batchSize: 1,
+      localConcurrency: 1,
+      pollingIntervalSeconds: Math.max(pollingIntervalSeconds, 2),
+    },
+    async () => {
+      await runReasoningPruneSweep();
+    },
+  );
+
+  if (options.registerSchedules !== false) {
+    await boss.schedule(IDLE_SWEEP_QUEUE, "*/2 * * * *", {}, { tz: "UTC" });
+    await boss.schedule(REASONING_PRUNE_QUEUE, "15 * * * *", {}, { tz: "UTC" });
+  }
+
+  return {
+    boss,
+    runIdleSessionSweep,
+    runReasoningPruneSweep,
+    stop: async () => {
+      await boss.stop({ graceful: true, timeout: 25_000 });
+    },
+  };
+}

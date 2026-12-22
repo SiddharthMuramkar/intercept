@@ -242,6 +242,15 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
       return { session: active };
     }
 
+    // Lesson-switch boundary: close any other active Lesson session so its extraction runs.
+    if (
+      scope.scopeType === "lesson" &&
+      scope.lessonId &&
+      deps.repo.closeOtherActiveLessonSessions
+    ) {
+      await deps.repo.closeOtherActiveLessonSessions(learnerId, scope.lessonId, now);
+    }
+
     const frozenMemorySnapshot = await deps.loadMemorySnapshot(learnerId, now);
     const created = await deps.repo.createSession({
       learnerId,

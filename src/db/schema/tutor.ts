@@ -57,6 +57,9 @@ export const tutorSessions = pgTable(
     index("tutor_sessions_prune_scan_idx")
       .on(table.lastActivityAt)
       .where(sql`${table.reasoningPrunedAt} IS NULL`),
+    index("tutor_sessions_idle_sweep_idx")
+      .on(table.lastActivityAt)
+      .where(sql`${table.status} = 'active' AND ${table.extractionStatus} = 'pending'`),
     check(
       "tutor_sessions_scope_type_check",
       sql`${table.scopeType} IN ('lesson', 'test_debrief', 'drill_debrief', 'mock_debrief')`,

@@ -9,8 +9,10 @@ export { learnerLessonProgress, learners } from "./learners";
 export {
   conceptReviewLog,
   learnerConceptState,
+  learnerEpisodes,
   learnerMisconceptionEvents,
   learnerMisconceptions,
+  tutorSessionSummaries,
 } from "./memory";
 export { mockExamItems, mockExamSessions } from "./mock-exam";
 export { ragChunks } from "./rag";

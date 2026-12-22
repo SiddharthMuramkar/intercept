@@ -31,16 +31,30 @@ interface DrillLauncherProps {
   readonly meta: DrillLauncherMetaView;
   readonly scenarios: readonly ScenarioDisplayMeta[];
   readonly domains: readonly DomainDisplayMeta[];
+  readonly initialScenario?: DrillExamScenarioId | null;
+  readonly initialDomain?: DrillExamDomainId | null;
+  readonly initialMode?: DrillMode | null;
 }
 
-export function DrillLauncher({ meta, scenarios, domains }: DrillLauncherProps) {
+export function DrillLauncher({
+  meta,
+  scenarios,
+  domains,
+  initialScenario = null,
+  initialDomain = null,
+  initialMode = null,
+}: DrillLauncherProps) {
   const router = useRouter();
-  const [mode, setMode] = useState<DrillMode>("quick_5");
+  const [mode, setMode] = useState<DrillMode>(initialMode ?? "quick_5");
   const [paceTimerEnabled, setPaceTimerEnabled] = useState(false);
-  const [focusKind, setFocusKind] = useState<FocusKind>("all");
-  const [selectedScenario, setSelectedScenario] = useState<DrillExamScenarioId>("S4");
+  const [focusKind, setFocusKind] = useState<FocusKind>(
+    initialScenario ? "scenario" : initialDomain ? "domain" : "all",
+  );
+  const [selectedScenario, setSelectedScenario] = useState<DrillExamScenarioId>(
+    initialScenario ?? "S4",
+  );
   const [selectedDomain, setSelectedDomain] = useState<DrillExamDomainId>(
-    meta.weakDomains[0]?.examDomain ?? "D1",
+    initialDomain ?? meta.weakDomains[0]?.examDomain ?? "D1",
   );
   const [launching, setLaunching] = useState(false);
   const [error, setError] = useState<string | null>(null);

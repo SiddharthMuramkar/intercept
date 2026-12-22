@@ -69,18 +69,19 @@ describe("Seed Curriculum (6 Topics, Lesson 1.1, 4 Test Items) & Server-Only Key
     expect(stderrOutput).toContain("This module cannot be imported from a Client Component module");
   });
 
-  it("loads the 4 lesson-1-1 server-only keys cleanly under react-server condition with balanced A/B/C/D answers", () => {
+  it("loads all 4 Lesson 1.1 server-only keys cleanly under react-server condition with balanced A/B/C/D answers", () => {
     const script = `
       (async () => {
         const { loadFullCurriculum } = await import("./src/curriculum/keys-loader.ts");
         const full = await loadFullCurriculum();
-        const lesson11Keys = full.keys.filter((k) => k.itemId.startsWith("item-test-1-1-"));
+        const lesson11Ids = new Set(["item-test-1-1-01", "item-test-1-1-02", "item-test-1-1-03", "item-test-1-1-04"]);
+        const lesson11Keys = full.keys.filter((k) => lesson11Ids.has(k.itemId));
         const letters = lesson11Keys.map((k) => k.correctOption).sort();
         console.log(JSON.stringify({
           totalCount: full.keys.length,
           count: lesson11Keys.length,
           letters,
-          itemIds: lesson11Keys.map((k) => k.itemId),
+          itemIds: lesson11Keys.map((k) => k.itemId).sort(),
           hasParity: full.keys.length === full.items.length,
         }));
       })();

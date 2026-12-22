@@ -3,6 +3,12 @@ import type { WidgetEngineId } from "@/curriculum/registries";
 import type { BreakFixGoalSpec, WidgetEngine } from "@/widgets/contract";
 import { engine as agentLoopStepper } from "@/widgets/engines/agent-loop-stepper/engine";
 import { AgentLoopStepperView } from "@/widgets/engines/agent-loop-stepper/view";
+import { engine as batchVsRealtimeCalculator } from "@/widgets/engines/batch-vs-realtime-calculator/engine";
+import { BatchVsRealtimeCalculatorView } from "@/widgets/engines/batch-vs-realtime-calculator/view";
+import { engine as promptOutputComparator } from "@/widgets/engines/prompt-output-comparator/engine";
+import { PromptOutputComparatorView } from "@/widgets/engines/prompt-output-comparator/view";
+import { engine as schemaRetryPipeline } from "@/widgets/engines/schema-retry-pipeline/engine";
+import { SchemaRetryPipelineView } from "@/widgets/engines/schema-retry-pipeline/view";
 
 export interface WidgetPresetMeta {
   readonly id: string;
@@ -28,6 +34,15 @@ export interface WidgetModule {
 
 const MODULES: Partial<Record<WidgetEngineId, WidgetModule>> = {
   "agent-loop-stepper": { engine: agentLoopStepper, View: AgentLoopStepperView },
+  "prompt-output-comparator": {
+    engine: promptOutputComparator,
+    View: PromptOutputComparatorView,
+  },
+  "schema-retry-pipeline": { engine: schemaRetryPipeline, View: SchemaRetryPipelineView },
+  "batch-vs-realtime-calculator": {
+    engine: batchVsRealtimeCalculator,
+    View: BatchVsRealtimeCalculatorView,
+  },
 };
 
 export function getWidgetModule(engineId: WidgetEngineId): WidgetModule | null {

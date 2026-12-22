@@ -30,23 +30,24 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     await pg18?.stop();
   });
 
-  it("idempotently upserts all Topics, Lessons, 105 Concepts, 50 Misconceptions, and verified Assessment Items with read-only intercept_app access", async () => {
-    const expectedTopics = baseDataset.topics.length;
+  it("idempotently upserts all curriculum Topics, Lessons, Concepts, Misconceptions, and verified Assessment Items with read-only intercept_app access", async () => {
     const expectedLessons = baseDataset.lessons.length;
     const expectedItems = baseDataset.items.length;
 
     const first = await syncCurriculumToDatabase(adminClient.db, baseDataset);
-    expect(first.topics.upserted).toBe(expectedTopics);
+    expect(first.topics.upserted).toBe(6);
     expect(first.lessons.upserted).toBe(expectedLessons);
+    expect(expectedLessons).toBeGreaterThanOrEqual(1);
     expect(first.concepts.upserted).toBe(CONCEPT_IDS.length);
     expect(first.misconceptions.upserted).toBe(MISCONCEPTION_IDS.length);
     expect(first.assessmentItems.upserted).toBe(expectedItems);
+    expect(expectedItems).toBeGreaterThanOrEqual(4);
     expect(first.assessmentItems.retired).toBe(0);
 
     // Second run is strictly idempotent with 0 new changes and 0 retirements
     const second = await syncCurriculumToDatabase(adminClient.db, baseDataset);
     expect(second.topics.upserted).toBe(0);
-    expect(second.topics.unchanged).toBe(expectedTopics);
+    expect(second.topics.unchanged).toBe(6);
     expect(second.lessons.unchanged).toBe(expectedLessons);
     expect(second.concepts.unchanged).toBe(CONCEPT_IDS.length);
     expect(second.misconceptions.unchanged).toBe(MISCONCEPTION_IDS.length);
@@ -60,7 +61,7 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
     const appMis = await appClient.db.select().from(misconceptions);
     const appItems = await appClient.db.select().from(assessmentItems);
 
-    expect(appTopics).toHaveLength(expectedTopics);
+    expect(appTopics).toHaveLength(6);
     expect(appLessons).toHaveLength(expectedLessons);
     const lesson11 = appLessons.find((l) => l.lessonId === "lesson-1-1");
     expect(lesson11?.status).toBe("verified");
@@ -126,10 +127,20 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
       };
       const item2MinorFix = { ...item2, contentVersion: 2 };
 
-      const otherItems = baseDataset.items.filter((i) => !i.itemId.startsWith("item-test-1-1-"));
-      const otherKeys = baseDataset.keys.filter((k) => !k.itemId.startsWith("item-test-1-1-"));
-      const updatedItems = [item1Retired, item1V2, item2MinorFix, item3, ...otherItems];
-      const updatedKeys = [key1, key1V2, key2, key3, ...otherKeys];
+      const untouchedItems = baseDataset.items.filter(
+        (i) =>
+          i.itemId !== "item-test-1-1-01" &&
+          i.itemId !== "item-test-1-1-02" &&
+          i.itemId !== "item-test-1-1-03" &&
+          i.itemId !== "item-test-1-1-04",
+      );
+      const untouchedKeys = untouchedItems.map((i) => {
+        const k = baseDataset.keyByItemId.get(i.itemId);
+        if (!k) throw new Error(`Missing key for ${i.itemId}`);
+        return k;
+      });
+      const updatedItems = [item1Retired, item1V2, item2MinorFix, item3, ...untouchedItems];
+      const updatedKeys = [key1, key1V2, key2, key3, ...untouchedKeys];
 
       const updatedDataset: FullCurriculumDataset = {
         ...baseDataset,
@@ -144,7 +155,7 @@ describe("Idempotent Never-Delete Curriculum Sync (`curriculum:sync`) on Real PG
       const rows = await adminClient.db.select().from(assessmentItems);
       const byId = new Map(rows.map((r) => [r.itemId, r]));
 
-      // All original rows + 1 new v2 exist (ZERO deleted!)
+      // All base rows + 1 new v2 exist (ZERO deleted!)
       expect(rows).toHaveLength(baseDataset.items.length + 1);
       expect(byId.get("item-test-1-1-01")?.status).toBe("retired");
       expect(byId.get("item-test-1-1-01-v2")?.status).toBe("verified");

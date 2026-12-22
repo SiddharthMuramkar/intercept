@@ -79,26 +79,23 @@ export const publicItems: readonly AssessmentItemPublic[] = [
     pool: "drill",
     scenarioId: "S3",
     scenarioBrief:
-      "An engineering team configures a Claude Agent SDK coordinator with AgentDefinition entries for filings_analyst and patent_reviewer, intending to delegate parallel sub-investigations.",
+      "An engineering team delegates quarterly-filing and patent-claim analysis from a coordinator to specialized subagents via the Task tool. The coordinator currently sends a rigid 6-step click-by-click search script naming exact query strings and stop counts.",
     artifactExhibit: {
-      title: "Coordinator Options Configuration",
-      kind: "code",
-      language: "typescript",
-      filename: "research-coordinator.ts",
-      content: `const options = {
-  allowedTools: ["Read", "Grep", "mcp__archive__search"],
-  agents: {
-    filings_analyst: { description: "Analyze quarterly filings", prompt: "...", tools: ["Read"] },
-    patent_reviewer: { description: "Inspect patent claims", prompt: "...", tools: ["mcp__archive__search"] },
-  },
-};`,
+      title: "Current Brittle Delegation Prompt",
+      kind: "markdown",
+      language: "markdown",
+      filename: "delegation-prompt.md",
+      content: `1. Search "Q3 margin" and open only the first 2 hits.
+2. Copy paragraph 4 of hit 1 verbatim.
+3. Run search "patent renewal" with exact phrase matching.
+4. Stop immediately without running follow-up queries.`,
     },
-    stem: "At runtime, the coordinator attempts to answer every filing and patent request itself and never spawns either subagent. Under CCAR-F v1.2, what is missing?",
+    stem: "Whenever a filing uses alternative terminology (such as 'operating spread' instead of 'Q3 margin') or spans an annex, the subagent stops early with incomplete evidence. Which delegation prompt change fixes this under CCAR-F v1.2?",
     options: {
-      A: "Each subagent must list 'Coordinator' in its tools array to pull tasks from the parent queue.",
-      B: "Add spawn_agents: true on root options to enable Agent SDK delegation across workers.",
-      C: "Add 'Task' to the coordinator's allowedTools array so it can spawn registered AgentDefinition subagents.",
-      D: "Move AgentDefinition objects into coordinator prompt prose as raw JSON strings instead of populating options.agents.",
+      A: "Extend the step-by-step script from 6 steps to 20 hardcoded query phrases attempting to enumerate every possible synonym upfront.",
+      B: "Remove the subagent's search tools and paste a fixed list of pre-selected PDF paragraphs directly inside the coordinator prompt.",
+      C: "State clear research goals, scope boundaries, and evidence criteria so the subagent adapts queries autonomously.",
+      D: "Keep the rigid 4-step script unchanged while instructing the subagent in bold text never to miss relevant annex terminology.",
     },
     status: "verified",
     contentVersion: 1,
@@ -143,13 +140,13 @@ export const publicItems: readonly AssessmentItemPublic[] = [
     pool: "drill",
     scenarioId: "S3",
     scenarioBrief:
-      "A patent-intelligence agent has two MCP tools whose descriptions read: search_ipc_code ('Search IPC patents') and fetch_filing_section ('Fetch filing info').",
-    stem: "The agent frequently passes full English sentences into search_ipc_code instead of valid IPC classification prefixes (such as 'H01L21/00') and calls fetch_filing_section when it actually needs a table of contents. What is the best first fix?",
+      "A patent-intelligence agent uses two MCP tools: search_ipc_code (which expects an IPC prefix string yet accepts untyped `query`) and fetch_filing_section (which returns a 40-page raw HTML patent dump containing navigation menus and unlabelled numeric status codes).",
+    stem: "The agent frequently passes full English sentences into search_ipc_code and wastes turns misreading opaque return blobs from fetch_filing_section. Which tool-contract redesign resolves both failure modes most cleanly?",
     options: {
-      A: "Enrich descriptions with parameter formats, concrete examples, edge cases, and clear tool boundaries.",
-      B: "Deploy a dedicated query-classification microservice rewriting patent arguments before sending them to MCP.",
-      C: "Disable search_ipc_code and run raw regexes over downloaded patent XML archives instead.",
-      D: "Raise the iteration limit so failed calls have extra turns to guess IPC prefix formatting.",
+      A: "Define explicit typed parameter schemas with IPC examples and return concise, unambiguous structured fields without raw HTML boilerplate.",
+      B: "Deploy a dedicated query-rewriting microservice and HTML scraper proxy while leaving both MCP tool schemas and return payloads unchanged.",
+      C: "Disable search_ipc_code and download full XML patent archives into local memory for ad-hoc regex matching during every research call.",
+      D: "Raise the agent's max-turn limit so it can spend extra turns guessing IPC prefix rules and parsing verbose HTML blobs by trial and error.",
     },
     status: "verified",
     contentVersion: 1,

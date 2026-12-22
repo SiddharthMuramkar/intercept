@@ -122,29 +122,28 @@ export const publicItems: readonly AssessmentItemPublic[] = [
     pool: "drill",
     scenarioId: "S6",
     scenarioBrief:
-      "A commercial real-estate extractor pulls lease terms from PDFs. Roughly 35% of legacy leases omit parking allowances and early-renewal notice clauses altogether, yet downstream tables show fabricated values like `parking_stalls: 0` or `renewal_notice_days: 90`.",
+      "A commercial real-estate extraction service classifies incoming PDFs across three typed extraction schemas (`extract_retail_lease`, `extract_office_lease`, `extract_amendment`). With `tool_choice: { type: 'auto' }`, 18% of requests return free-form prose summaries instead of invoking any extraction tool, breaking the downstream JSON loader.",
     artifactExhibit: {
-      title: "Current Extraction Schema Excerpt",
+      title: "Current Extraction Request Options",
       kind: "json",
       language: "json",
-      filename: "lease-schema.json",
+      filename: "lease-extract-request.json",
       content: `{
-  "type": "object",
-  "required": ["tenant_name", "base_rent_usd", "parking_stalls", "renewal_notice_days"],
-  "properties": {
-    "tenant_name": { "type": "string" },
-    "base_rent_usd": { "type": "number" },
-    "parking_stalls": { "type": "integer" },
-    "renewal_notice_days": { "type": "integer" }
-  }
+  "model": "claude-sonnet-4",
+  "tool_choice": { "type": "auto" },
+  "tools": [
+    { "name": "extract_retail_lease", "input_schema": { "type": "object" } },
+    { "name": "extract_office_lease", "input_schema": { "type": "object" } },
+    { "name": "extract_amendment", "input_schema": { "type": "object" } }
+  ]
 }`,
     },
-    stem: "Which schema change eliminates forced fabrication for attributes that may be absent from source leases?",
+    stem: "When the incoming PDF type is unknown upfront—and a separate pipeline stage always requires running `extract_lease_header` before term extraction—which `tool_choice` configuration enforces guaranteed structured extraction?",
     options: {
-      A: "Keep both fields required non-null integers and tell the prompt 'never invent numbers unless clearly stated.'",
-      B: 'Make `parking_stalls` and `renewal_notice_days` optional/nullable (`["integer", "null"]`) so Claude outputs `null` explicitly whenever a lease omits them.',
-      C: "Assign sentinel defaults such as `-1` inside the database constraint after instructing Claude to guess the closest industry average.",
-      D: "Retry extraction three times whenever Claude emits `90` for `renewal_notice_days` to see whether a different number appears.",
+      A: 'Keep `tool_choice: { "type": "auto" }` and add emphatic prompt instructions warning Claude never to reply with conversational prose on unknown PDFs.',
+      B: 'Use `tool_choice: { "type": "any" }` across the three schemas, or force named `extract_lease_header` to lock step 1.',
+      C: 'Force `tool_choice: { "type": "tool", "name": "extract_retail_lease" }` on every unknown PDF so all office leases and amendments share one schema.',
+      D: "Remove the extraction tools and parse raw prose summaries with regular expressions so every document yields a compatible JSON object.",
     },
     status: "verified",
     contentVersion: 1,
@@ -172,25 +171,27 @@ export const publicItems: readonly AssessmentItemPublic[] = [
     pool: "drill",
     scenarioId: "S6",
     scenarioBrief:
-      "A customs-declaration pipeline runs Pydantic validation over structured tool outputs. Roughly 8% of declarations fail validation on inconsistent date strings or non-ISO currency codes, and the team's current blind retry sends the original document again with no error details.",
+      "A customs-declaration pipeline extracts duties and tariffs using a strict JSON Schema that accepts `declared_total_usd` and `line_items` only. Every output passes schema validation cleanly, yet auditors discover 9% of declarations contain transposed line-item totals or conflicting declared sums.",
     artifactExhibit: {
-      title: "Observed Validation Failure Log",
-      kind: "log",
-      language: "text",
-      filename: "pydantic-failures.log",
-      content: `doc_id=CD-88412 attempt=1 FAIL:
-  entry_date: "04/11/25" -> expected ISO YYYY-MM-DD
-  currency_code: "US$"   -> expected 3-letter ISO-4217 code
-doc_id=CD-88412 attempt=2 (blind retry) FAIL:
-  entry_date: "04/11/25" -> expected ISO YYYY-MM-DD
-  currency_code: "US$"   -> expected 3-letter ISO-4217 code`,
+      title: "Extracted Customs Totals Snapshot",
+      kind: "json",
+      language: "json",
+      filename: "customs-declaration.json",
+      content: `{
+  "declaration_id": "CD-88412",
+  "line_items": [
+    { "sku": "EL-104", "duty_usd": 420.00 },
+    { "sku": "EL-219", "duty_usd": 310.00 }
+  ],
+  "stated_total": 830.00
+}`,
     },
-    stem: "How should the retry loop be structured to turn these recoverable format mismatches into clean passes?",
+    stem: "Which schema and validation pattern exposes these arithmetic discrepancies reliably for semantic checking and selective review?",
     options: {
-      A: "Drop Pydantic validation so `04/11/25` and `US$` flow directly into the warehouse without conversion.",
-      B: "Increase blind retries from 2 to 6 identical calls and keep the last response returned.",
-      C: "Send only the Pydantic error string without the original document or failed JSON output so the prompt stays short.",
-      D: "Send a retry-with-error-feedback request containing the original source document, the failed JSON extraction, and the exact field-level validation errors.",
+      A: "Keep only `stated_total` in the JSON Schema because strict schema validation automatically rejects records whose line items sum inaccurately.",
+      B: "Ask Claude in prompt prose to silently overwrite `stated_total` whenever numbers look inconsistent without recording any mismatch field.",
+      C: "Drop `line_items` from the extraction payload so downstream customs auditors only receive the single declared summary figure in exports.",
+      D: "Extract `calculated_total`, `stated_total`, and `conflict_detected`, then verify equality deterministically in code.",
     },
     status: "verified",
     contentVersion: 1,

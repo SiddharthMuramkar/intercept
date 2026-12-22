@@ -354,9 +354,9 @@ export const itemKeys: readonly AssessmentItemKey[] = [
       B: "MIS-TOOL-02",
       D: "MIS-TOOL-02",
     },
-    primaryConceptId: "d2.tools.overlap_elimination_splitting",
+    primaryConceptId: "d2.tools.system_prompt_keyword_conflicts",
     secondaryConceptIds: [
-      "d2.tools.system_prompt_keyword_conflicts",
+      "d2.tools.overlap_elimination_splitting",
       "d2.tools.rich_tool_descriptions",
     ],
     taskStatementId: "2.1",

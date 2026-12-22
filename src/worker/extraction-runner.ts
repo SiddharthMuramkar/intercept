@@ -12,8 +12,11 @@ import {
 import type { Clock } from "@/core/ports/clock";
 import type { EmbeddingPort } from "@/core/ports/embedding";
 import type { TutorModelPort } from "@/core/ports/tutor-model";
+import { parseQuotaConfig } from "@/core/quotas/config";
+import type { QuotaConfig } from "@/core/quotas/types";
 import { RAG_EMBEDDING_MODEL, TEI_INGEST_TIMEOUT_MS } from "@/core/rag/constants";
-import { LITHOSAI_TUTOR_MODEL } from "@/core/tutor/constants";
+import { computeLithosAiCostMicroUsd, LITHOSAI_TUTOR_MODEL } from "@/core/tutor/constants";
+import { LithosAiError } from "@/core/tutor/errors";
 import type { TutorScopeType } from "@/core/tutor/types";
 import { CONCEPT_IDS, MISCONCEPTION_IDS, MISCONCEPTIONS } from "@/curriculum/registries";
 import type { AppDb } from "@/db/client";
@@ -22,6 +25,11 @@ import {
   markSessionExtractionSkipped,
   persistSessionExtraction,
 } from "@/db/repositories/memory-episodes";
+import {
+  admitExtractionJob,
+  latchBillingBreaker,
+  recordGlobalAiSpend,
+} from "@/db/repositories/quotas";
 import { withLearnerTx } from "@/db/rls";
 import { lessons, tutorMessages, tutorSessions } from "@/db/schema";
 
@@ -34,6 +42,7 @@ export interface RunSessionExtractionDeps {
   readonly clock: Clock;
   readonly extractionModel?: string;
   readonly embeddingModel?: string;
+  readonly quotaConfig?: QuotaConfig;
 }
 
 export type SessionExtractionOutcome =
@@ -170,6 +179,17 @@ export async function runSessionExtraction(
     return { status: "skipped", reason: skipCheck.reason ?? "insufficient_turns" };
   }
 
+  const quotaConfig = deps.quotaConfig ?? parseQuotaConfig(process.env);
+  const admission = await admitExtractionJob(deps.db, {
+    learnerId,
+    config: quotaConfig,
+    now: deps.clock.now(),
+  });
+  if (!admission.allowed) {
+    await markSessionExtractionSkipped(deps.db, learnerId, tutorSessionId, admission.reason);
+    return { status: "skipped", reason: admission.reason };
+  }
+
   const callExtraction = async (compact: boolean) => {
     const promptMessages = buildSessionExtractionMessages({
       scopeType: session.scopeType as TutorScopeType,
@@ -181,7 +201,7 @@ export async function runSessionExtraction(
       ? EXTRACTION_COMPACTED_MAX_COMPLETION_TOKENS
       : EXTRACTION_DEFAULT_MAX_COMPLETION_TOKENS;
 
-    return deps.model.completeJson({
+    const result = await deps.model.completeJson({
       messages: promptMessages,
       maxCompletionTokens,
       responseFormat: {
@@ -193,6 +213,15 @@ export async function runSessionExtraction(
         },
       },
     });
+    if (result.usage) {
+      await recordGlobalAiSpend(deps.db, {
+        provider: "lithosai",
+        costMicroUsd: computeLithosAiCostMicroUsd(result.usage),
+        config: quotaConfig,
+        now: deps.clock.now(),
+      }).catch(() => undefined);
+    }
+    return result;
   };
 
   try {
@@ -254,6 +283,20 @@ export async function runSessionExtraction(
       ...persisted,
     };
   } catch (error) {
+    if (error instanceof LithosAiError && error.kind === "insufficient_quota") {
+      await latchBillingBreaker(deps.db, {
+        reason: error.message,
+        errorCode: error.errorCode,
+        now: deps.clock.now(),
+      }).catch(() => undefined);
+      await markSessionExtractionSkipped(
+        deps.db,
+        learnerId,
+        tutorSessionId,
+        "lithosai_billing_latched",
+      );
+      return { status: "skipped", reason: "lithosai_billing_latched" };
+    }
     if (input.markFailedOnError) {
       const reason = error instanceof Error ? error.message : "extraction_failed";
       await markSessionExtractionFailed(deps.db, learnerId, tutorSessionId, reason);

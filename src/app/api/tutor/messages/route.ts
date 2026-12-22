@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { SystemClock } from "@/core/ports/clock";
+import { parseQuotaConfig } from "@/core/quotas/config";
 import { getDb } from "@/db/client";
 import { handleTutorMessagePost } from "@/lib/api/tutor-handler";
 import { hasActiveTestAttempt } from "@/lib/assessment/test-service";
@@ -44,5 +45,6 @@ export async function POST(request: NextRequest) {
     searchPort: getRuntimeParallelSearchAdapter(),
     searchBreaker: getSharedParallelBreaker(),
     enqueueExtraction: getRuntimeExtractionEnqueuer(),
+    quotaConfig: parseQuotaConfig(process.env),
   });
 }

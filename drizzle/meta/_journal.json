@@ -120,6 +120,20 @@
       "when": 1797914008275,
       "tag": "0016_learner_episodes_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797914740495,
+      "tag": "0017_quotas_and_circuit_breakers",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797914741684,
+      "tag": "0018_quotas_rls_and_grants",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import pino from "pino";
 import { SystemClock } from "@/core/ports/clock";
+import { parseQuotaConfig } from "@/core/quotas/config";
 import { LITHOSAI_BASE_URL, LITHOSAI_TUTOR_MODEL } from "@/core/tutor/constants";
 import { createLithosAiAdapter } from "@/core/tutor/lithosai-adapter";
 import { createDbClient } from "@/db/client";
@@ -50,6 +51,7 @@ async function main(): Promise<void> {
     embeddingPort,
     clock: new SystemClock(),
     extractionModel,
+    quotaConfig: parseQuotaConfig(process.env),
     logger: {
       info: (msg, fields) => logger.info(fields ?? {}, msg),
       warn: (msg, fields) => logger.warn(fields ?? {}, msg),

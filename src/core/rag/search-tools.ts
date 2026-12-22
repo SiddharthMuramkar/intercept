@@ -111,12 +111,23 @@ export interface SearchToolExecutionResult {
     | "invalid_arguments"
     | "url_not_allowlisted"
     | "live_search_cap_reached"
+    | "live_search_quota_exceeded"
     | "live_search_unavailable";
   readonly message?: string;
   readonly results?: readonly Record<string, unknown>[];
   readonly errors?: readonly DocExtractError[];
   readonly rejectedUrls?: readonly string[];
   readonly remainingCalls?: number;
+}
+
+export interface LiveSearchAdmissionOutcome {
+  readonly allowed: true;
+}
+
+export interface LiveSearchQuotaDenial {
+  readonly allowed: false;
+  readonly reason?: string;
+  readonly message: string;
 }
 
 export interface TurnSearchExecutorOptions {
@@ -126,6 +137,10 @@ export interface TurnSearchExecutorOptions {
   readonly sessionId: string;
   readonly maxCallsPerTurn?: number;
   readonly signal?: AbortSignal;
+  /** Optional per-Learner daily quota / global breaker gate checked before calling upstream. */
+  readonly admitLiveCall?: () => Promise<LiveSearchAdmissionOutcome | LiveSearchQuotaDenial>;
+  /** Optional callback fired after a successful upstream Parallel call for spend tracking. */
+  readonly onCallCompleted?: () => Promise<void> | void;
 }
 
 const DEGRADED_FALLBACK_NOTICE: RetrievalFallbackNotice = {
@@ -223,6 +238,23 @@ export function createTurnSearchExecutor(options: TurnSearchExecutorOptions) {
           };
         }
 
+        if (options.admitLiveCall) {
+          const admission = await options.admitLiveCall();
+          if (!admission.allowed) {
+            fallbackNotice = {
+              scope: "live_search",
+              message: admission.message,
+            };
+            return {
+              ok: false,
+              degraded: true,
+              errorCode: "live_search_quota_exceeded",
+              message: admission.message,
+              remainingCalls: 0,
+            };
+          }
+        }
+
         callsUsed += 1;
         breaker.beginHalfOpenProbeIfNeeded();
 
@@ -234,6 +266,11 @@ export function createTurnSearchExecutor(options: TurnSearchExecutorOptions) {
             signal: options.signal,
           });
           breaker.recordSuccess();
+          try {
+            await options.onCallCompleted?.();
+          } catch {
+            // Spend bookkeeping never breaks a completed live search result.
+          }
 
           const safeResults = response.results
             .map((item) => {
@@ -313,6 +350,24 @@ export function createTurnSearchExecutor(options: TurnSearchExecutorOptions) {
         };
       }
 
+      if (options.admitLiveCall) {
+        const admission = await options.admitLiveCall();
+        if (!admission.allowed) {
+          fallbackNotice = {
+            scope: "live_search",
+            message: admission.message,
+          };
+          return {
+            ok: false,
+            degraded: true,
+            errorCode: "live_search_quota_exceeded",
+            message: admission.message,
+            rejectedUrls: rejected.length > 0 ? rejected : undefined,
+            remainingCalls: 0,
+          };
+        }
+      }
+
       callsUsed += 1;
       breaker.beginHalfOpenProbeIfNeeded();
 
@@ -325,6 +380,11 @@ export function createTurnSearchExecutor(options: TurnSearchExecutorOptions) {
         });
         // Per-URL extract errors are valid API responses, not upstream outages.
         breaker.recordSuccess();
+        try {
+          await options.onCallCompleted?.();
+        } catch {
+          // Spend bookkeeping never breaks a completed doc extract result.
+        }
 
         const safeResults = response.results
           .map((item) => {

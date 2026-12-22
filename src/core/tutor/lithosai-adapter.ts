@@ -267,7 +267,7 @@ function toLithosAiError(error: unknown, signal?: AbortSignal): LithosAiError {
 
 function computeBackoffMs(attempt: number, error: LithosAiError): number {
   if (error.retryAfterMs !== null) {
-    return error.retryAfterMs;
+    return Math.min(LITHOSAI_RETRY_WAIT_CAP_MS, Math.max(0, error.retryAfterMs));
   }
   const exponential = Math.min(
     LITHOSAI_RETRY_WAIT_CAP_MS,

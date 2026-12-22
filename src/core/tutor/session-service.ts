@@ -15,6 +15,7 @@
 import type { Clock } from "@/core/ports/clock";
 import type { SearchPort } from "@/core/ports/search";
 import type { TutorModelPort, TutorToolCall, TutorUsage } from "@/core/ports/tutor-model";
+import { buildQuotaErrorBanner } from "@/core/quotas/banner-model";
 import type { CircuitBreaker } from "@/core/rag/circuit-breaker";
 import { deduplicateCitations } from "@/core/rag/citations";
 import { RAG_MAX_TAIL_CHARS } from "@/core/rag/constants";
@@ -78,6 +79,13 @@ export interface TutorSessionServiceDeps {
   readonly searchPort?: SearchPort | null;
   readonly searchBreaker?: CircuitBreaker;
   readonly maxCompletionTokens?: number;
+  readonly admitParallelCall?: (
+    learnerId: string,
+    now: Date,
+  ) => Promise<{ allowed: true } | { allowed: false; reason?: string; message: string }>;
+  readonly onParallelCallCompleted?: () => Promise<void> | void;
+  readonly onUsageRecorded?: (usage: TutorUsage, costMicroUsd: bigint) => Promise<void> | void;
+  readonly onBillingQuotaExhausted?: (error: LithosAiError) => Promise<void> | void;
 }
 
 export interface StreamTutorTurnInput {
@@ -143,8 +151,8 @@ function toUserFacingError(error: unknown): {
   if (error instanceof LithosAiError) {
     if (error.kind === "insufficient_quota") {
       return {
-        code: "tutor_unavailable",
-        message: "The Tutor is temporarily unavailable. Lessons and Tests remain fully available.",
+        code: "lithosai_billing_latched",
+        message: buildQuotaErrorBanner("lithosai_billing_latched", null).message,
         retryable: false,
       };
     }
@@ -299,6 +307,12 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
               clock: deps.clock,
               sessionId: session.tutorSessionId,
               signal: input.signal,
+              admitLiveCall: deps.admitParallelCall
+                ? () =>
+                    deps.admitParallelCall?.(input.learnerId, deps.clock.now()) ??
+                    Promise.resolve({ allowed: true })
+                : undefined,
+              onCallCompleted: deps.onParallelCallCompleted,
             })
           : null;
 
@@ -419,6 +433,13 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
             }
           }
         } catch (error) {
+          if (error instanceof LithosAiError && error.kind === "insufficient_quota") {
+            try {
+              await deps.onBillingQuotaExhausted?.(error);
+            } catch {
+              // Ensure the learner still receives a calm error event even if latch write fails.
+            }
+          }
           const uiError = toUserFacingError(error);
           yield { type: "error", ...uiError };
           return;
@@ -436,6 +457,14 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
 
         if (completedEvent.usage) {
           latestUsage = completedEvent.usage;
+          try {
+            await deps.onUsageRecorded?.(
+              completedEvent.usage,
+              computeLithosAiCostMicroUsd(completedEvent.usage),
+            );
+          } catch {
+            // Spend accounting never disrupts an active Tutor turn.
+          }
         }
 
         const hasContent =
@@ -447,8 +476,7 @@ export function createTutorSessionService(deps: TutorSessionServiceDeps) {
           yield {
             type: "error",
             code: "length_truncated_empty",
-            message:
-              "The Tutor ran out of thinking budget before answering. Click Retry to try a more focused pass.",
+            message: buildQuotaErrorBanner("length_truncated_empty", null).message,
             retryable: true,
           };
           return;

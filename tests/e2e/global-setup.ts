@@ -185,6 +185,7 @@ export default async function globalSetup() {
     TEI_MODEL_ID: "Qwen/Qwen3-Embedding-0.6B",
     PARALLEL_API_KEY: "parallel-e2e-deterministic-stub",
     PARALLEL_BASE_URL: parallelStub.baseUrl,
+    ADMIN_WORKOS_USER_IDS: "user_e2e_operator",
     NEXT_TELEMETRY_DISABLED: "1",
   };
 

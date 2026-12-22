@@ -2,6 +2,13 @@
 
 import { RotateCcw, Send, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AiStatusBanner } from "@/components/quotas/ai-status-banner";
+import {
+  buildQuotaErrorBanner,
+  buildStatusBannerFromGlobalAi,
+  isQuotaOrDegradedCode,
+} from "@/core/quotas/banner-model";
+import type { AiStatusBannerModel, GlobalAiStatusSummary } from "@/core/quotas/types";
 import type { RetrievalFallbackNotice, TutorCitation } from "@/core/rag/types";
 import type {
   PublicTutorMessage,
@@ -87,6 +94,7 @@ export function TutorChat({
   const [lastRetryPayload, setLastRetryPayload] = useState<RetryPayload | null>(null);
   const [rolloverNotice, setRolloverNotice] = useState<string | null>(null);
   const [fallbackNotice, setFallbackNotice] = useState<RetrievalFallbackNotice | null>(null);
+  const [aiStatusBanner, setAiStatusBanner] = useState<AiStatusBannerModel | null>(null);
   const [turnCount, setTurnCount] = useState(0);
   const [hydrated, setHydrated] = useState(false);
 
@@ -121,8 +129,11 @@ export function TutorChat({
           locked?: boolean;
           session: PublicTutorSession | null;
           messages: PublicTutorMessage[];
+          aiStatus?: GlobalAiStatusSummary;
         };
-        if (cancelled || abortRef.current || seqCounterRef.current > 0) return;
+        if (cancelled) return;
+        setAiStatusBanner(buildStatusBannerFromGlobalAi(data.aiStatus));
+        if (abortRef.current || seqCounterRef.current > 0) return;
         if (data.session) {
           setSessionId(data.session.tutorSessionId);
           setTurnCount(data.session.learnerTurnCount);
@@ -243,15 +254,40 @@ export function TutorChat({
           const errJson = (await res.json().catch(() => null)) as {
             error?: string;
             message?: string;
+            retryAfterSeconds?: number;
           } | null;
-          setError({
-            code: errJson?.error ?? `http_${res.status}`,
-            message: errJson?.message ?? "The Tutor could not answer right now. Please retry.",
-            retryable:
-              res.status !== 409 ||
-              (errJson?.error !== "tutor_locked_active_test" &&
-                errJson?.error !== "tutor_locked_active_mock"),
-          });
+          const headerRetryAfter = Number.parseInt(res.headers.get("retry-after") ?? "", 10);
+          const retryAfterSeconds =
+            typeof errJson?.retryAfterSeconds === "number"
+              ? errJson.retryAfterSeconds
+              : Number.isFinite(headerRetryAfter) && headerRetryAfter > 0
+                ? headerRetryAfter
+                : null;
+          const errorCode = errJson?.error ?? `http_${res.status}`;
+          if (isQuotaOrDegradedCode(errorCode)) {
+            const banner = buildQuotaErrorBanner(errorCode, retryAfterSeconds);
+            if (
+              errorCode === "global_ai_budget_exhausted" ||
+              errorCode === "lithosai_billing_latched" ||
+              errorCode === "tutor_manual_pause"
+            ) {
+              setAiStatusBanner(banner);
+            }
+            setError({
+              code: errorCode,
+              message: banner.message,
+              retryable: banner.retryable,
+            });
+          } else {
+            setError({
+              code: errorCode,
+              message: errJson?.message ?? "The Tutor could not answer right now. Please retry.",
+              retryable:
+                res.status !== 409 ||
+                (errJson?.error !== "tutor_locked_active_test" &&
+                  errJson?.error !== "tutor_locked_active_mock"),
+            });
+          }
           setMessages((prev) => prev.filter((m) => m.id !== userLocalId));
           return;
         }
@@ -320,11 +356,23 @@ export function TutorChat({
               }
               break;
             case "error":
-              setError({
-                code: event.code,
-                message: event.message,
-                retryable: event.retryable,
-              });
+              if (isQuotaOrDegradedCode(event.code)) {
+                const banner = buildQuotaErrorBanner(event.code, null);
+                if (event.code === "lithosai_billing_latched") {
+                  setAiStatusBanner(banner);
+                }
+                setError({
+                  code: event.code,
+                  message: banner.message,
+                  retryable: banner.retryable,
+                });
+              } else {
+                setError({
+                  code: event.code,
+                  message: event.message,
+                  retryable: event.retryable,
+                });
+              }
               if (!assistantAdded) {
                 setMessages((prev) => prev.filter((m) => m.id !== userLocalId));
               }
@@ -404,6 +452,8 @@ export function TutorChat({
 
   return (
     <div className="space-y-3" data-testid="tutor-chat">
+      {aiStatusBanner ? <AiStatusBanner banner={aiStatusBanner} /> : null}
+
       {rolloverNotice ? (
         <div
           role="status"
@@ -471,25 +521,52 @@ export function TutorChat({
         </div>
       ) : null}
 
-      {error ? (
-        <div
-          role="alert"
-          data-testid="tutor-error"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--status-coral)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--ink-primary)]"
-        >
-          <span>{error.message}</span>
-          {error.retryable && lastRetryPayload ? (
-            <button
-              type="button"
-              data-testid="tutor-retry"
-              onClick={() => void sendTurn(lastRetryPayload)}
-              className="inline-flex min-h-[28px] items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--accent-sand-dim)] px-2 text-xs text-[var(--accent-sand)]"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              Retry
-            </button>
-          ) : null}
-        </div>
+      {error && error.code !== aiStatusBanner?.code ? (
+        isQuotaOrDegradedCode(error.code) ? (
+          <div data-testid="tutor-error">
+            <AiStatusBanner
+              testId="tutor-quota-banner"
+              banner={
+                buildQuotaErrorBanner(error.code, null).code === error.code
+                  ? {
+                      tone:
+                        error.code === "global_ai_budget_exhausted" ||
+                        error.code === "lithosai_billing_latched" ||
+                        error.code === "tutor_manual_pause" ||
+                        error.code === "tutor_unavailable"
+                          ? "degraded"
+                          : "info",
+                      code: error.code,
+                      message: error.message,
+                      retryable: error.retryable,
+                    }
+                  : buildQuotaErrorBanner(error.code, null)
+              }
+              onRetry={
+                error.retryable && lastRetryPayload ? () => void sendTurn(lastRetryPayload) : null
+              }
+            />
+          </div>
+        ) : (
+          <div
+            role="alert"
+            data-testid="tutor-error"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--status-coral)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--ink-primary)]"
+          >
+            <span>{error.message}</span>
+            {error.retryable && lastRetryPayload ? (
+              <button
+                type="button"
+                data-testid="tutor-retry"
+                onClick={() => void sendTurn(lastRetryPayload)}
+                className="inline-flex min-h-[28px] items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--accent-sand-dim)] px-2 text-xs text-[var(--accent-sand)]"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                Retry
+              </button>
+            ) : null}
+          </div>
+        )
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">

@@ -7,6 +7,7 @@ import {
 import { type Clock, SystemClock } from "@/core/ports/clock";
 import type { EmbeddingPort } from "@/core/ports/embedding";
 import type { TutorModelPort } from "@/core/ports/tutor-model";
+import type { QuotaConfig } from "@/core/quotas/types";
 import type { AppDb } from "@/db/client";
 import { createPostgresTutorRepository } from "@/db/repositories/tutor-sessions";
 import { withLearnerTx } from "@/db/rls";
@@ -40,6 +41,7 @@ export interface StartMemoryWorkerOptions {
   readonly extractionRetryLimit?: number;
   readonly extractionRetryDelaySeconds?: number;
   readonly registerSchedules?: boolean;
+  readonly quotaConfig?: QuotaConfig;
 }
 
 export interface MemoryWorkerHandle {
@@ -226,6 +228,7 @@ export async function startMemoryWorker(
               embeddingPort: options.embeddingPort,
               clock,
               extractionModel: options.extractionModel,
+              quotaConfig: options.quotaConfig,
             },
             {
               learnerId: payload.learnerId,

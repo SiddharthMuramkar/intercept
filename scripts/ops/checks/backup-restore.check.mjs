@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -173,6 +173,57 @@ test("real PG18 + pgvector disposable-container backup and restore drill verifie
         `restore drill (${runId}) must stop and remove all disposable containers`,
       );
     }
+  } finally {
+    fs.rmSync(tempBackupDir, { recursive: true, force: true });
+  }
+});
+
+test("backup-postgres.sh fails closed on invalid retention or failed dump without deleting existing backups or leaving temp files", () => {
+  const backupScriptPath = path.join(ROOT, "scripts/ops/backup-postgres.sh");
+  const tempBackupDir = fs.mkdtempSync(path.join(os.tmpdir(), "intercept-backup-fail-"));
+
+  try {
+    // Seed an older valid-looking backup that must NOT be pruned if a new backup fails
+    const existingDump = path.join(tempBackupDir, "intercept-20200101T000000Z.dump");
+    fs.writeFileSync(existingDump, "existing-backup");
+    const oldTime = new Date("2020-01-01T00:00:00Z");
+    fs.utimesSync(existingDump, oldTime, oldTime);
+
+    // 1. Invalid retention days -> exits non-zero immediately
+    const badRetention = spawnSync(
+      "bash",
+      [backupScriptPath, "--backup-dir", tempBackupDir, "--retention-days", "0"],
+      { cwd: ROOT, encoding: "utf8" },
+    );
+    assert.notEqual(badRetention.status, 0, "must reject retention-days=0");
+    assert.equal(
+      fs.existsSync(existingDump),
+      true,
+      "must preserve existing backup on invalid args",
+    );
+
+    // 2. Non-existent container -> pg_dumpall fails, exits non-zero, preserves existing backup, leaves zero .tmp files
+    const failedDump = spawnSync(
+      "bash",
+      [
+        backupScriptPath,
+        "--backup-dir",
+        tempBackupDir,
+        "--retention-days",
+        "14",
+        "--container",
+        "intercept-nonexistent-container-for-failure-test",
+      ],
+      { cwd: ROOT, encoding: "utf8" },
+    );
+    assert.notEqual(
+      failedDump.status,
+      0,
+      "must fail when target Postgres container is unreachable",
+    );
+    assert.equal(fs.existsSync(existingDump), true, "failed backup MUST NOT prune prior backups");
+    const leftoverTmp = fs.readdirSync(tempBackupDir).filter((f) => f.includes(".tmp."));
+    assert.deepEqual(leftoverTmp, [], "failed backup must clean up all .tmp.* partial files");
   } finally {
     fs.rmSync(tempBackupDir, { recursive: true, force: true });
   }

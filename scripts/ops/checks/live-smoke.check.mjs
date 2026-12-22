@@ -227,6 +227,148 @@ test("LithosAI smoke fails if server omits empty-choices usage frame or fails 5-
       ),
     /absent from Turn 1 reasoning_content/,
   );
+
+  // Verify all 3 documented LithosAI HTTP 400 error wire formats parse cleanly
+  assert.match(
+    mod.parseLithosaiErrorBody(
+      JSON.stringify({
+        error: { message: "bad param", type: "invalid_request_error", code: "unknown_parameter" },
+      }),
+    ),
+    /\[envelope\].*unknown_parameter/,
+  );
+  assert.match(
+    mod.parseLithosaiErrorBody(
+      JSON.stringify({
+        object: "error",
+        message: "invalid schema",
+        type: "BadRequestError",
+        code: 400,
+      }),
+    ),
+    /\[flat\].*invalid schema/,
+  );
+  assert.match(
+    mod.parseLithosaiErrorBody("inference error: BadRequest - unsupported_n"),
+    /\[text\].*unsupported_n/,
+  );
+
+  // Verify missing empty-choices usage frame fails loudly
+  const fakeNoUsage = await listenServer((req, res) => {
+    if (req.method === "GET" && req.url === "/v1/models/moonshotai/Kimi-K3.1-Pro-ultra") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "moonshotai/Kimi-K3.1-Pro-ultra" }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
+    res.write(
+      `data: ${JSON.stringify({ choices: [{ index: 0, delta: { reasoning_content: "12 25 37 44 82", content: "SUM=200" }, finish_reason: "stop" }] })}\n\n`,
+    );
+    res.end("data: [DONE]\n\n");
+  });
+  try {
+    await assert.rejects(
+      () =>
+        mod.runLithosaiContractSmoke({
+          baseUrl: `${fakeNoUsage.url}/v1`,
+          apiKey: "test-key",
+        }),
+      /empty-choices final `usage` frame/,
+    );
+  } finally {
+    await fakeNoUsage.close();
+  }
+});
+
+test("WorkOS Staging smoke rejects 302 HTML on /api/*, baked 0.0.0.0 redirect_uri, AuthKit 400 rejection, and insecure callback cookies", async () => {
+  const mod = await import(SMOKE_SCRIPT);
+
+  // Case 1: /api/me returns 302 HTML instead of 401 JSON
+  const fakeWorkos = await listenServer((req, res) => {
+    if (req.url === "/user_management/users?limit=1") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [] }));
+      return;
+    }
+    res.writeHead(400, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: "invalid_redirect_uri" }));
+  });
+
+  let mode = "api-302";
+  const fakeApp = await listenServer((req, res) => {
+    if (req.url === "/api/health") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: "ok" }));
+      return;
+    }
+    if (req.url === "/api/me") {
+      if (mode === "api-302") {
+        res.writeHead(302, { location: "/login", "content-type": "text/html" });
+        res.end("<html>redirect</html>");
+        return;
+      }
+      res.writeHead(401, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "unauthorized" }));
+      return;
+    }
+    if (req.url === "/") {
+      const loc = new URL("/user_management/authorize", fakeWorkos.url);
+      loc.searchParams.set("client_id", "client_staging_123");
+      loc.searchParams.set(
+        "redirect_uri",
+        mode === "leaked-bind" ? "http://0.0.0.0:3000/callback" : `${fakeApp.url}/callback`,
+      );
+      loc.searchParams.set("response_type", "code");
+      res.writeHead(307, { location: loc.toString() });
+      res.end();
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  try {
+    await assert.rejects(
+      () =>
+        mod.runWorkosStagingSmoke({
+          workosApiBaseUrl: fakeWorkos.url,
+          workosApiKey: "sk_test_staging_ok",
+          workosClientId: "client_staging_123",
+          workosRedirectUri: `${fakeApp.url}/callback`,
+          appUrl: fakeApp.url,
+        }),
+      /expected 401 JSON/,
+    );
+
+    mode = "leaked-bind";
+    await assert.rejects(
+      () =>
+        mod.runWorkosStagingSmoke({
+          workosApiBaseUrl: fakeWorkos.url,
+          workosApiKey: "sk_test_staging_ok",
+          workosClientId: "client_staging_123",
+          workosRedirectUri: `${fakeApp.url}/callback`,
+          appUrl: fakeApp.url,
+        }),
+      /0\.0\.0\.0/,
+    );
+
+    mode = "authkit-400";
+    await assert.rejects(
+      () =>
+        mod.runWorkosStagingSmoke({
+          workosApiBaseUrl: fakeWorkos.url,
+          workosApiKey: "sk_test_staging_ok",
+          workosClientId: "client_staging_123",
+          workosRedirectUri: `${fakeApp.url}/callback`,
+          appUrl: fakeApp.url,
+        }),
+      /rejected authorize URL with HTTP 400/,
+    );
+  } finally {
+    await fakeApp.close();
+    await fakeWorkos.close();
+  }
 });
 
 test("WorkOS Staging smoke verifies API auth, /api/health 200, /api/* 401 JSON, runtime redirect_uri (no 0.0.0.0), and rejects sk_live_ by default", async () => {

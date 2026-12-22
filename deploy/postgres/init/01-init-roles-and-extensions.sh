@@ -4,7 +4,7 @@
 set -euo pipefail
 
 APP_USER="${POSTGRES_APP_USER:-intercept_app}"
-APP_PASSWORD="${POSTGRES_APP_PASSWORD:-}"
+APP_PASSWORD="${POSTGRES_APP_PASSWORD:-${INTERCEPT_APP_DB_PASSWORD:-}}"
 
 if [[ -z "${APP_PASSWORD}" ]]; then
   echo "ERROR: POSTGRES_APP_PASSWORD must be set for initial Postgres bootstrap." >&2

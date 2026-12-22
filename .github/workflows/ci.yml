@@ -158,11 +158,46 @@ jobs:
           NODE_ENV: production
         run: pnpm build
 
-      - name: Build shared pg-boss worker bundle
-        run: pnpm build:worker
+      - name: Build shared pg-boss worker bundle (when present)
+        run: pnpm --if-present build:worker
 
       - name: Post-build server-only answer-key leakage scan on .next/static
-        run: pnpm curriculum:verify:build
+        run: |
+          pnpm --if-present curriculum:verify:build
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const staticDir = path.resolve(".next/static");
+            if (!fs.existsSync(staticDir)) {
+              console.error("ERROR: .next/static missing after next build");
+              process.exit(1);
+            }
+            const forbidden = [
+              "distractorRationales",
+              "winningRationale",
+              "distractorMisconceptions",
+              "src/curriculum/keys",
+              "content/curriculum/keys",
+            ];
+            const walk = (dir) => {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  walk(full);
+                } else if (/\.(js|mjs|cjs|json|css)$/.test(entry.name)) {
+                  const text = fs.readFileSync(full, "utf8");
+                  for (const marker of forbidden) {
+                    if (text.includes(marker)) {
+                      console.error(`LEAKAGE DETECTED: "${marker}" found in ${full}`);
+                      process.exit(1);
+                    }
+                  }
+                }
+              }
+            };
+            walk(staticDir);
+            console.log("Post-build server-only artifact scan passed (.next/static clean).");
+          '
 
   playwright-e2e:
     name: Playwright E2E (Real PG18 + Fake AI Stubs)
@@ -171,21 +206,6 @@ jobs:
     needs:
       - static-and-curriculum
       - build-and-leakage-scan
-    services:
-      postgres:
-        image: pgvector/pgvector:1.0.0-pg18-trixie
-        env:
-          POSTGRES_DB: intercept_e2e
-          POSTGRES_USER: intercept_migrator
-          POSTGRES_PASSWORD: ci_migrator_password
-        ports:
-          - 5433:5432
-        options: >-
-          --shm-size=2g
-          --health-cmd "pg_isready -h 127.0.0.1 -U intercept_migrator -d intercept_e2e"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -204,37 +224,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Pre-pull pgvector/pgvector:1.0.0-pg18-trixie for Playwright E2E harness
+        run: docker pull pgvector/pgvector:1.0.0-pg18-trixie
+
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Bootstrap non-superuser intercept_app role & extensions in CI Postgres
-        env:
-          POSTGRES_USER: intercept_migrator
-          POSTGRES_DB: intercept_e2e
-          POSTGRES_APP_USER: intercept_app
-          POSTGRES_APP_PASSWORD: ci_app_password
-        run: |
-          PG_CID="$(docker ps -q --filter ancestor=pgvector/pgvector:1.0.0-pg18-trixie | head -n 1)"
-          docker exec -i \
-            -e POSTGRES_USER="$POSTGRES_USER" \
-            -e POSTGRES_DB="$POSTGRES_DB" \
-            -e POSTGRES_APP_USER="$POSTGRES_APP_USER" \
-            -e POSTGRES_APP_PASSWORD="$POSTGRES_APP_PASSWORD" \
-            "$PG_CID" bash < deploy/postgres/init/01-init-roles-and-extensions.sh
-
       - name: Run Playwright E2E suite
-        env:
-          NODE_ENV: test
-          APP_URL: http://127.0.0.1:3000
-          WORKOS_REDIRECT_URI: http://127.0.0.1:3000/callback
-          WORKOS_CLIENT_ID: client_ci_e2e_stub
-          WORKOS_API_KEY: sk_test_ci_e2e_stub_not_live
-          WORKOS_COOKIE_PASSWORD: ci-e2e-cookie-password-at-least-32-chars-long
-          WORKOS_COOKIE_MAX_AGE: "2592000"
-          WORKOS_COOKIE_SAMESITE: lax
-          DATABASE_URL: postgresql://intercept_app:ci_app_password@127.0.0.1:5433/intercept_e2e
-          DATABASE_MIGRATION_URL: postgresql://intercept_migrator:ci_migrator_password@127.0.0.1:5433/intercept_e2e
-          ALLOW_E2E_AUTH_SEED: "true"
         run: pnpm test:e2e
 
       - name: Upload Playwright report on failure
